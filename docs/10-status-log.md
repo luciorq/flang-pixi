@@ -24,23 +24,24 @@ release 11.
 | build host / mode | gamma, native | omicron, native | omicron, Rosetta | kappa, native | gamma, cross | kappa, cross |
 | 1 · llvm-zig `_0` (build-only, never published) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 1.5 · lld-zig `_0` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 2 · flang-zig `_0` (pins `lld-zig ==23.1.5 *_0`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 2 · flang-zig `_1` (macOS fold fix 2026-12-04; pins `lld-zig ==23.1.5 *_0`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 3 · flang-rt-zig `_1` (requires `llvm-openmp ==23.1.5 zig_*`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 3 · llvm-openmp `zig_*_1` (libomp, an output of the flang-rt-zig recipe) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | recipe tests (hello, modules, OpenMP incl. `omp_many_args`) | ✅ | ✅ | ✅ | ✅ | cross: skipped | cross: skipped |
-| `test.yml` run 43339367038 (smoke, OpenMP with the `zig_*` libomp, ABI probe on unix) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| published to prefix.dev `universe` (2026-11-12) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `test.yml` (smoke incl. `fold.f90`, OpenMP with the `zig_*` libomp, ABI probe on unix; run 47381573839) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| published to prefix.dev `universe` (2026-11-12; flang-zig `_1` 2026-12-04) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ✅ pass · ❌ fail · ⬜ not attempted
 
-**Where things stand (2026-11-12).** The third aligned release, LLVM
-23.1.5, is published on all six subdirs: lld-zig 0, flang-zig 0,
-flang-rt-zig 1, llvm-openmp 1 (`release` in
-`scripts/build-alignment.json`; `check-build-alignment.py` OK; prune keeps
-24, retains 36, deletes 0). Beside it, the 23.1.1 builds that published
-consumers pin are retained (lld-zig 5/6, flang-zig 6/7, flang-rt-zig
-10/11; `retain` in the same file). `test.yml` run 43339367038 is green on
-all six runners. flang-rt-zig requires the channel's `llvm-openmp
+**Where things stand (2026-12-04).** The third aligned release, LLVM
+23.1.5, is published on all six subdirs: lld-zig 0, **flang-zig 1** (the
+macOS fold fix, 2026-12-04 entry), flang-rt-zig 1, llvm-openmp 1
+(`release` in `scripts/build-alignment.json`; `check-build-alignment.py`
+OK). Retained beside it (`retain` in the same file): the 23.1.5 set
+r-zig-pixi release 11 pins (lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1)
+and the 23.1.1 builds r-zig-toolchain pins (lld 5 / flang 6 / flang-rt
+10); the 23.1.1 6/7/11 set was pruned 2026-12-04 (keep 6, retained 42,
+deleted 18). `test.yml` run 47381573839 against universe. flang-rt-zig requires the channel's `llvm-openmp
 ==23.1.5 zig_*`, a dependency that strict channel priority filters, so
 **consumers list universe before conda-forge**; universe has no base or
 override channel on prefix.dev since 2026-11-12 (the base relation ranked
@@ -62,16 +63,17 @@ switches to this release.
    flang-rt-zig 2, llvm-openmp 2, llvm-zig 1; bump flang-zig's
    `lld_build`). Candidate content: the upstream-zig switch (docs/19 §6);
    follow conda-forge's libomp majors (docs/18 §5.4).
-4. **macOS host folding bug** (2026-12-03 entry): cause found, fix in
-   flang-zig build 1 on all six subdirs (2026-12-04 entry); then
-   r-zig-pixi's build 16.
+4. **macOS host folding bug** (2026-12-03 entry): fixed and published as
+   flang-zig build 1 on all six subdirs (2026-12-04 entry). r-zig-pixi
+   does its build 16 (pin flang-zig `*_1`); when no published consumer
+   pins flang-zig `_0` any more, drop it from the 23.1.5 `retain` entry.
 5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done).
 6. **First GHA `build.yml` run** (census) — the rewritten workflow is still
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
-## 2026-12-04 — flang-zig 23.1.5 build 1 (macOS fold fix) on all six subdirs — IN PROGRESS
+## 2026-12-04 — flang-zig 23.1.5 build 1 (macOS fold fix) on all six subdirs — PUBLISHED
 
 **User decisions (2026-12-04), on the open items of the 2026-12-03 entry:**
 
@@ -96,10 +98,51 @@ real powers, real(4) and real(8), compared at run time with the program's
 own libm), so `ci-smoke.sh` checks folding on the six native runners of
 `test.yml`. Passes locally on linux-64 with build 0.
 
-**Builds (2026-12-04):** gamma linux-64 + linux-aarch64 (local channel's
-llvm-zig 0); omicron `~/flang-pixi-scratch/b1`: osx-arm64 flang-zig on the
-prototype's llvm-zig `zig_318c1d0_0`, osx-64 llvm-zig + flang-zig under
-Rosetta; kappa win-64 + win-arm64 (llvm-zig rebuilt: kappa kept none).
+**Builds (2026-12-04):** omega linux-64 + linux-aarch64 (a gamma start
+was stopped: Linux builds go to omega first); omicron
+`~/flang-pixi-scratch/b1`: osx-arm64 flang-zig on the prototype's llvm-zig
+`zig_318c1d0_0`, osx-64 llvm-zig (58 min) + flang-zig (40 min) under
+Rosetta; kappa `C:\Users\admin\fp-b1` with the project env's
+rattler-build 0.80.0 (`.pixi\bin` has 0.77.0): llvm-zig + flang-zig win-64
+then win-arm64 (llvm-zig rebuilt: kappa kept none; about 80 min per stage).
+flang-zig's tests need lld-zig `_0`, so each build adds
+`-c https://prefix.dev/universe` (`rb-stage.bat` now passes extra
+arguments like `rb-stage.sh`). Every scratch tree and the kappa lock were
+removed afterwards.
+
+**Results — flang-zig build 1 (all build strings keep their hash; only
+the build number changed):**
+
+| subdir | build string | build-time checks |
+|---|---|---|
+| linux-64 | `zig_8dcaa78_1` | recipe tests incl. `fold.f90` pass, stdlib floor OK |
+| linux-aarch64 | `zig_22c055e_1` | cross: tests skipped, stdlib floor OK |
+| osx-arm64 | `zig_679338f_1` | tests pass; flang-23 35,330 weak binds, 0 lost addends (bbc, tco, fir-opt, fir-lsp-server, f18-parse-demo also 0) |
+| osx-64 | `zig_6d949fe_1` | tests pass; flang-23 49,824 weak binds, 0 lost addends |
+| win-64 | `zig_3effd8f_1` | tests pass; load-dep allowlist OK (151 PE files); stdlib floor OK |
+| win-arm64 | `zig_52d3e10_1` | cross: tests skipped; allowlist OK (144 PE files); floor OK |
+
+On omicron the fold probes (`fold.f`, `param.f90`, atan/acos/Bessel/
+cexp/erf/gamma/pow) all fold with build 1 and fail with build 0; `ldexp.f90`
+fails identically with both (3 errors; unaffected by the fix, not
+investigated).
+
+**CI and publish.** Staging pre-release `staging-23.1.5-b1-20261204` (the
+six new flang-zig files + the 18 unchanged lld `_0` / flang-rt `_1` /
+llvm-openmp `_1` files): `test.yml` runs 47319348325 (linux-64,
+linux-aarch64, osx-arm64, osx-64) and 47355954571 (win-64, win-arm64)
+green, `fold ok, pi = 3.141592653589793`, SMOKE PASS and OPENMP PASS on
+every runner. The `promote=true` run 47364332322 passed all six tests but
+**its promote job failed before uploading**: the job has no checkout, so
+`gh release download` stopped at "not a git repository" (it had never run
+before; fixed with `GH_REPO: ${{ github.repository }}`). The six flang-zig
+files were then uploaded from gamma (`pixi run rattler-build -v upload
+prefix --channel universe --skip-existing`, the `~/.rattler` key) and
+verified via GraphQL (not hidden, not quarantined). `prune-universe.py
+--apply`: keep 6 / retained 42 / **deleted 18** (the 23.1.1 lld 6 / flang 7
+/ flang-rt 11 set). `check-build-alignment.py`: OK, `release` 0/1/1/1.
+`test.yml` against universe: run 47381573839. The staging pre-release was
+deleted. r-zig-pixi was sent the six build strings for its build 16.
 
 ## 2026-12-03 — macOS flang-zig 23.1.5 cannot fold libm intrinsics (OPEN BUG); 23.1.5 retain entry
 

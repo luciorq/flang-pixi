@@ -7,6 +7,40 @@ platform (~0.1–0.7 GB each), plus `llvm-openmp` (`zig_*` builds) since
 23.1.5 (docs/18 §5.4). `llvm-zig` stays in the local file:// channels;
 it is a build-time-only input needed to rebuild flang itself, not to use it.
 
+## Status: flang-zig 23.1.5 build 1 (macOS fold fix) — PUBLISHED 2026-12-04 (lld-zig 0 / flang-zig 1 / flang-rt-zig 1 / llvm-openmp 1 on all six subdirs)
+
+Only flang-zig was rebuilt (`-fvisibility=hidden` on osx-*, docs/10
+2026-12-03 and 2026-12-04); the other three packages are the 2026-11-12
+files below. `lld_build` stays 0.
+
+| package 23.1.5 (zig 0.17.0) | release build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
+|---|---|---|---|---|---|---|---|
+| flang-zig | **1** | `zig_8dcaa78_1` | `zig_22c055e_1` | `zig_679338f_1` | `zig_6d949fe_1` | `zig_3effd8f_1` | `zig_52d3e10_1` |
+
+Retained (`retain` in `scripts/build-alignment.json`): the 23.1.5 lld 0 /
+flang 0 / flang-rt 1 / llvm-openmp 1 set (r-zig-pixi release 11 pins
+flang-zig `_0`) and the 23.1.1 lld 5 / flang 6 / flang-rt 10 set
+(r-zig-toolchain). The 23.1.1 lld 6 / flang 7 / flang-rt 11 entry was
+dropped; prune deleted those 18 files (keep 6 / retained 42 / delete 18).
+Alignment OK, `release` 0/1/1/1.
+
+How it went out: staging pre-release `staging-23.1.5-b1-20261204` (24
+assets), `test.yml` green on all six runners, then `promote=true` (run
+47364332322) — whose promote job failed at `gh release download` (no
+checkout, so no repository; fixed with `GH_REPO`). The six files were
+uploaded from gamma instead, with the `~/.rattler/credentials.json` key
+(it has upload and delete scope; the "BearerToken gets 401" note under
+Cautions is from 2026-09 and no longer holds):
+
+```bash
+# gamma; files copied from the staging assets with the <subdir>-- prefix removed
+pixi run rattler-build -v upload prefix --channel universe --skip-existing \
+  flang-zig-23.1.5-zig_8dcaa78_1.conda flang-zig-23.1.5-zig_22c055e_1.conda \
+  flang-zig-23.1.5-zig_679338f_1.conda flang-zig-23.1.5-zig_6d949fe_1.conda \
+  flang-zig-23.1.5-zig_3effd8f_1.conda flang-zig-23.1.5-zig_52d3e10_1.conda
+python3 scripts/prune-universe.py --apply && python3 scripts/check-build-alignment.py && gh workflow run test.yml
+```
+
 ## Status: third aligned release — LLVM 23.1.5 with `llvm-openmp` — PUBLISHED 2026-11-12 (lld-zig 0 / flang-zig 0 / flang-rt-zig 1 / llvm-openmp 1 on all six subdirs)
 
 | package 23.1.5 (zig 0.17.0) | release build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
@@ -194,7 +228,9 @@ host** — get one from the user, place it on all three hosts, rerun.
 
 ## Exactly what to upload (current generation, per host)
 
-The current generation is LLVM 23.1.5 at `release` 0/0/1/1
+The current generation is LLVM 23.1.5 at `release` 0/1/1/1 (flang-zig
+`_1` since 2026-12-04: same hashes, build number 1, in place of the `_0`
+names in the lists below)
 (`scripts/build-alignment.json`). Every command is `rattler-build -v
 upload prefix --channel universe --skip-existing <files>` run from the
 checkout that holds the host's `channel/` (paths in the upload commands

@@ -1,4 +1,4 @@
-# RESTART_PROMPT — state of flang-pixi as of 2026-11-12 (read first in a new session)
+# RESTART_PROMPT — state of flang-pixi as of 2026-12-04 (read first in a new session)
 
 Authoritative detail lives in `docs/10-status-log.md` ("Current state at a
 glance" and "Next actions" at the top, then entries newest first) and the
@@ -8,10 +8,11 @@ numbered docs; this file is the map.
 
 - **Published and native-tested on all six subdirs** (prefix.dev
   `universe`, docs/14): the **third aligned release, LLVM 23.1.5
-  (2026-11-12) — lld-zig `_0`, flang-zig `_0`, flang-rt-zig `_1`,
-  llvm-openmp `zig_*_1`** on every subdir, conda-forge zig 0.17.0;
-  `test.yml` run 43339367038 green on all six runners; alignment OK
-  (`release` 0/0/1/1); prune keeps 24, retains 36, deletes 0.
+  (2026-11-12) — lld-zig `_0`, flang-zig `_1` (macOS fold fix,
+  2026-12-04), flang-rt-zig `_1`, llvm-openmp `zig_*_1`** on every subdir,
+  conda-forge zig 0.17.0; `test.yml` run 47381573839 against universe;
+  alignment OK (`release` 0/1/1/1); prune keeps 6, retains 42, deleted 18
+  on 2026-12-04.
   `llvm-zig` (`_0`) is build-only, never published.
 - **llvm-openmp is new in this release:** the channel's own libomp, built
   with zig in flang-rt-zig's runtimes build (`openmp` in
@@ -29,10 +30,11 @@ numbered docs; this file is the map.
   conda-forge above universe and hid our llvm-openmp in every order;
   docs/10 2026-11-12). Keep universe's Base and Overrides empty.
 - **Retained** beside it (`retain` in `scripts/build-alignment.json`, keyed
-  by version): the 36 23.1.1 files of the first (lld `_5` / flang `_6` /
-  flang-rt `_10`, zig 0.16.0; r-zig-toolchain pins them) and second (lld
-  `_6` / flang `_7` / flang-rt `_11`, zig 0.17.0; r-zig-pixi's lock before
-  its release 11) aligned releases. `next_release`: lld-zig 1, flang-zig 1,
+  by version): the 23.1.5 lld `_0` / flang `_0` / flang-rt `_1` /
+  llvm-openmp `_1` set (r-zig-pixi release 11 pins flang-zig `_0`) and the
+  18 23.1.1 files of the first aligned release (lld `_5` / flang `_6` /
+  flang-rt `_10`, zig 0.16.0; r-zig-toolchain pins them). The second
+  release's 23.1.1 6/7/11 files were pruned 2026-12-04. `next_release`: lld-zig 1, flang-zig 1,
   flang-rt-zig 2, llvm-openmp 2, llvm-zig 1.
 - **Every published file is libc-only at load time** (docs/18 §6.1; the
   allowlist tripwire runs at the end of every build): Linux NEEDED = glibc +
@@ -214,8 +216,9 @@ build 1).
 
 ## Working tree
 
-Everything up to `77e7460` is pushed (2026-11-12: the 23.1.5 release, the
-build-1 pin, the base-channel finding). The user commits and pushes; I
+Everything up to `78fbd7b` is pushed (2026-12-04: the fold fix, the
+flang-zig build 1 recipe and alignment). The publish record and the
+`GH_REPO` fix for `test.yml`'s promote job follow it. The user commits and pushes; I
 never commit.
 
 ## What remains (in order)
@@ -232,8 +235,11 @@ never commit.
    subdirs as a release of its own** (lld 0 / flang-rt 1 / llvm-openmp 1
    unchanged, `lld_build` stays 0; `release` flang-zig 1, `next_release`
    flang-zig 2), osx-64 included, no upstream report, the 23.1.1 6/7/11
-   `retain` entry dropped. Builds in progress (docs/10 2026-12-04);
-   r-zig-pixi then does its build 16 (pin bump only).
+   `retain` entry dropped. **Published 2026-12-04** (docs/10 entry): build
+   strings `zig_8dcaa78_1` / `zig_22c055e_1` / `zig_679338f_1` /
+   `zig_6d949fe_1` / `zig_3effd8f_1` / `zig_52d3e10_1`; r-zig-pixi was told
+   and does its build 16 (pin bump only). Drop flang-zig `_0` from the
+   23.1.5 `retain` entry once no published consumer pins it.
 1. **r-zig-pixi release 11** (their track, PR #48): pins 23.1.5 (flang-zig
    0, flang-rt-zig 1, `llvm-openmp zig_*_1`), universe first, win-arm64
    added. Nothing to do here unless it reports a toolchain problem.

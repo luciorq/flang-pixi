@@ -1,15 +1,15 @@
 {
-  "_comment": "docs/13 rule (2026-10-06): every published package has ONE build number on all six subdirs. `release` = the number every subdir must carry; `hotfixes` = declared per-subdir rebuilds between releases (also listed in docs/14); `next_release` = the numbers the next release (zig 0.17 wave or upstream-zig switch) will use. `retain` = {version: {package: [builds]}}: release builds a published consumer pins exactly (r-zig-toolchain 23.1.1 5/6/10, 2026-10-07; r-zig-pixi's lock 23.1.1 6/7/11); prune-universe.py never deletes them, even after a newer release or version (consumer contract, docs/14; keyed by version since the 23.1.5 release, 2026-11-11). Remove an entry only when no published consumer pins it any more.",
+  "_comment": "docs/13 rule (2026-10-06): every published package has ONE build number on all six subdirs. `release` = the number every subdir must carry (a release may rebuild one package only: 2026-12-04 flang-zig 1 = the macOS fold fix, docs/10); `hotfixes` = declared per-subdir rebuilds between releases (also listed in docs/14); `next_release` = the numbers the next release (zig 0.17 wave or upstream-zig switch) will use. `retain` = {version: {package: [builds]}}: release builds a published consumer pins exactly (r-zig-toolchain 23.1.1 5/6/10, 2026-10-07; the 23.1.1 6/7/11 entry was dropped 2026-12-04: no consumer pins it; r-zig-compilers 4.6.2 _11.._15 23.1.5 lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1, 2026-12-03); prune-universe.py never deletes them, even after a newer release or version (consumer contract, docs/14; keyed by version since the 23.1.5 release, 2026-11-11). Remove an entry only when no published consumer pins it any more.",
   "version": "23.1.5",
   "release": {
     "lld-zig": 0,
-    "flang-zig": 0,
+    "flang-zig": 1,
     "flang-rt-zig": 1,
     "llvm-openmp": 1
   },
   "next_release": {
     "lld-zig": 1,
-    "flang-zig": 1,
+    "flang-zig": 2,
     "flang-rt-zig": 2,
     "llvm-openmp": 2,
     "llvm-zig": 1
@@ -18,16 +18,27 @@
   "retain": {
     "23.1.1": {
       "lld-zig": [
-        5,
-        6
+        5
       ],
       "flang-zig": [
-        6,
-        7
+        6
       ],
       "flang-rt-zig": [
-        10,
-        11
+        10
+      ]
+    },
+    "23.1.5": {
+      "lld-zig": [
+        0
+      ],
+      "flang-zig": [
+        0
+      ],
+      "flang-rt-zig": [
+        1
+      ],
+      "llvm-openmp": [
+        1
       ]
     }
   }

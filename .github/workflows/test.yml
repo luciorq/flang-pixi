@@ -149,6 +149,9 @@ jobs:
       - name: download all assets
         env:
           GH_TOKEN: ${{ github.token }}
+          # no checkout in this job: without GH_REPO, gh looks for a .git
+          # directory and fails (run 47364332322, 2026-12-04)
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="${SOURCE#release:}"

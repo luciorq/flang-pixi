@@ -41,7 +41,8 @@ OK). Retained beside it (`retain` in the same file): the 23.1.5 set
 r-zig-pixi release 11 pins (lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1)
 and the 23.1.1 builds r-zig-toolchain pins (lld 5 / flang 6 / flang-rt
 10); the 23.1.1 6/7/11 set was pruned 2026-12-04 (keep 6, retained 42,
-deleted 18). `test.yml` run 47381573839 against universe. flang-rt-zig requires the channel's `llvm-openmp
+deleted 18). `test.yml` run 47381573839 against universe is green on
+all six runners. flang-rt-zig requires the channel's `llvm-openmp
 ==23.1.5 zig_*`, a dependency that strict channel priority filters, so
 **consumers list universe before conda-forge**; universe has no base or
 override channel on prefix.dev since 2026-11-12 (the base relation ranked
@@ -141,7 +142,8 @@ prefix --channel universe --skip-existing`, the `~/.rattler` key) and
 verified via GraphQL (not hidden, not quarantined). `prune-universe.py
 --apply`: keep 6 / retained 42 / **deleted 18** (the 23.1.1 lld 6 / flang 7
 / flang-rt 11 set). `check-build-alignment.py`: OK, `release` 0/1/1/1.
-`test.yml` against universe: run 47381573839. The staging pre-release was
+`test.yml` against universe: run 47381573839 green on all six runners
+(fold ok, SMOKE PASS, OPENMP PASS). The staging pre-release was
 deleted. r-zig-pixi was sent the six build strings for its build 16.
 
 ## 2026-12-03 — macOS flang-zig 23.1.5 cannot fold libm intrinsics (OPEN BUG); 23.1.5 retain entry

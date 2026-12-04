@@ -10,7 +10,7 @@ numbered docs; this file is the map.
   `universe`, docs/14): the **third aligned release, LLVM 23.1.5
   (2026-11-12) — lld-zig `_0`, flang-zig `_1` (macOS fold fix,
   2026-12-04), flang-rt-zig `_1`, llvm-openmp `zig_*_1`** on every subdir,
-  conda-forge zig 0.17.0; `test.yml` run 47381573839 against universe;
+  conda-forge zig 0.17.0; `test.yml` run 47381573839 against universe green on all six;
   alignment OK (`release` 0/1/1/1); prune keeps 6, retains 42, deleted 18
   on 2026-12-04.
   `llvm-zig` (`_0`) is build-only, never published.

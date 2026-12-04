@@ -22,8 +22,9 @@ context:
   # docs/13 rule). Pinned in run: so a flang-zig can never pair with an
   # lld-zig from another release (r-zig-pixi request 2026-10-07: a 0.17-built
   # lld-zig 6 must not join a 0.16-built flang-zig 6). Bump with every
-  # release together with build.number (23.1.5 release: lld 0 / flang 0;
-  # next: lld 1 / flang 1).
+  # release that rebuilds lld-zig (23.1.5 release: lld 0 / flang 0; the
+  # flang-only fold-fix release 2026-12-04: lld 0 / flang 1; next: lld 1 /
+  # flang 2).
   lld_build: "0"
 
 package:
@@ -95,9 +96,18 @@ build:
   #    the flang-rt-zig recipe; docs/18 §5, docs/10 2026-11-11). The 23.1.1
   #    releases stay on universe while consumers pin them (`retain` in
   #    scripts/build-alignment.json, now per version).
-  # NEXT: 1 — the upstream-zig switch (docs/19 §6); `next_release` in
+  # 1: macOS FOLD FIX (2026-12-04, docs/10 2026-12-03): rebuilt on ALL SIX
+  #    subdirs, the only package of this release (lld-zig 0 / flang-rt-zig 1
+  #    / llvm-openmp 1 / llvm-zig 0 unchanged, so `lld_build` stays 0).
+  #    zig's Mach-O linker drops the addend of weak binds, which emptied
+  #    flang's host-math folding tables on osx-*: `parameter :: pi =
+  #    4d0*atan(1d0)` failed. build.sh compiles with -fvisibility=hidden on
+  #    osx-* and checks every new Mach-O with check-macho-weak-addend.py;
+  #    the tests compile fold.f90. Linux and Windows binaries change only by
+  #    the build number.
+  # NEXT: 2 — the upstream-zig switch (docs/19 §6); `next_release` in
   #    scripts/build-alignment.json.
-  number: 0
+  number: 1
   string: zig_${{ hash }}_${{ build_number }}
   script:
     env:
@@ -221,6 +231,9 @@ tests:
           # recipe/flang-compile.cfg.in, exactly one non-comment line.
           - test "$(grep -c -v '^#' "${PREFIX}/bin/flang-compile.cfg")" = 1
           - "${PREFIX}/bin/flang --config flang-compile.cfg -S -emit-llvm hello.f90 -o hello2.ll"
+          # Host-math constant folding (docs/10 2026-12-03: macOS builds
+          # rejected `parameter :: pi = 4d0*atan(1d0)`).
+          - "${PREFIX}/bin/flang -fsyntax-only fold.f90"
       - if: win
         then:
           - if not exist %LIBRARY_BIN%\flang.exe exit 1
@@ -228,9 +241,11 @@ tests:
           - "%LIBRARY_BIN%\\flang.exe -S -emit-llvm hello.f90 -o hello.ll"
           - if not exist %LIBRARY_BIN%\flang-compile.cfg exit 1
           - "%LIBRARY_BIN%\\flang.exe --config flang-compile.cfg -S -emit-llvm hello.f90 -o hello2.ll"
+          - "%LIBRARY_BIN%\\flang.exe -fsyntax-only fold.f90"
     files:
       recipe:
         - hello.f90
+        - fold.f90
 
 about:
   homepage: https://flang.llvm.org

@@ -60,6 +60,20 @@ unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS \
 # scripts also hold with upstream zig (decision 2026-10-10, docs/17 §9).
 export CFLAGS="-O2 -fPIC -g0 -mcpu=baseline"
 export CXXFLAGS="-O2 -fPIC -g0 -mcpu=baseline"
+# macOS: -fvisibility=hidden works around a zig Mach-O linker bug (0.17.0,
+# 0.17.1, 0.18.0-dev master; docs/10 2026-12-03): the weak-bind table is
+# written without addends, so dyld rewrites every data pointer
+# `&weak_symbol + k` (inline/template static members) to `&weak_symbol` at
+# load. That emptied flang's host-folding tables (StaticMultimapView /
+# TypeVectorStorage end pointers): no libm intrinsic folded, and
+# `parameter :: pi = 4d0*atan(1d0)` was a hard error. Hidden definitions are
+# not exported, so the linker emits no weak binds for them. The executables
+# export nothing anyone needs (no plugins). Tripwire at the end of this
+# script: check-macho-weak-addend.py.
+if [[ "${target_platform}" == osx-* ]]; then
+  CFLAGS+=" -fvisibility=hidden"
+  CXXFLAGS+=" -fvisibility=hidden"
+fi
 
 FLANG_PARALLEL_COMPILE_JOBS="${FLANG_PARALLEL_COMPILE_JOBS:-2}"
 
@@ -402,4 +416,12 @@ elif [[ "${target_platform}" == osx-* ]]; then
     _tw_n=$((_tw_n+1))
   done < <(find "${PREFIX}/bin" "${PREFIX}/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.a' \) -print0 2>/dev/null)
   echo "load-dep allowlist OK: ${_tw_n} Mach-O files, libSystem only, minos <= ${_tw_floor} (docs/18 §6.6, docs/16)"
+  # zig Mach-O weak-bind addend bug (docs/10 2026-12-03): no data pointer
+  # into a weak definition may lose its offset at load.
+  _tw_wod=""; for _c in "${BUILD_PREFIX}/bin/llvm-objdump" "${PREFIX}/bin/llvm-objdump"; do [[ -x "${_c}" ]] && { _tw_wod="${_c}"; break; }; done
+  [[ -n "${_tw_wod}" ]] || _tw_fail "llvm-objdump not found; cannot run the weak-addend tripwire"
+  # Only files this recipe produced: $PREFIX also holds llvm-zig's host
+  # tools (its llvm-readobj has 3 lost offsets in code flang does not link).
+  python "${RECIPE_DIR}/check-macho-weak-addend.py" --objdump "${_tw_wod}" --new-in-prefix "${PREFIX}" \
+    || _tw_fail "a Mach-O binary loses pointer offsets at load (zig weak-bind addend bug, docs/10 2026-12-03)"
 fi

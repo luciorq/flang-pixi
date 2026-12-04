@@ -57,17 +57,179 @@ switches to this release.
    only handoff §6–§7 there.
 2. **Retained 23.1.1 builds:** drop a `retain` entry in
    `scripts/build-alignment.json` only when no published consumer pins it
-   (r-zig-toolchain: 5/6/10; r-zig-pixi's lock before its release 11:
-   6/7/11).
-3. **Next release** at the `next_release` numbers (lld-zig 1, flang-zig 1,
+   (r-zig-toolchain: 5/6/10; the 6/7/11 entry was dropped 2026-12-04).
+3. **Next release** at the `next_release` numbers (lld-zig 1, flang-zig 2,
    flang-rt-zig 2, llvm-openmp 2, llvm-zig 1; bump flang-zig's
    `lld_build`). Candidate content: the upstream-zig switch (docs/19 §6);
    follow conda-forge's libomp majors (docs/18 §5.4).
-4. **osx-arm64 parity vs CRAN's experimental flang 23** (never done).
-5. **First GHA `build.yml` run** (census) — the rewritten workflow is still
+4. **macOS host folding bug** (2026-12-03 entry): cause found, fix in
+   flang-zig build 1 on all six subdirs (2026-12-04 entry); then
+   r-zig-pixi's build 16.
+5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done).
+6. **First GHA `build.yml` run** (census) — the rewritten workflow is still
    unrun.
-6. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
+7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-04 — flang-zig 23.1.5 build 1 (macOS fold fix) on all six subdirs — IN PROGRESS
+
+**User decisions (2026-12-04), on the open items of the 2026-12-03 entry:**
+
+- **1a:** flang-zig is rebuilt at **build 1 on all six subdirs** and
+  published as a release of its own (`release` flang-zig 1 in
+  `scripts/build-alignment.json`; `next_release` flang-zig 2). lld-zig 0,
+  flang-rt-zig 1, llvm-openmp 1 and llvm-zig 0 are not rebuilt, so
+  flang-zig's `lld_build` stays 0. Only the osx-* binaries change in
+  content (`-fvisibility=hidden`); linux and win change by the build
+  number and the new `fold.f90` recipe test.
+- **2a:** osx-64 is built as part of this release (llvm-zig + flang-zig
+  under Rosetta on omicron); r-zig-pixi's build 16 follows the publish.
+- **3b:** no upstream zig report (rule 10 stands; r-zig-pixi's draft stays
+  unposted).
+- **4a:** the 23.1.1 lld 6 / flang 7 / flang-rt 11 `retain` entry is
+  dropped (no published consumer pins it); the next `prune-universe.py
+  --apply` deletes those 18 files. r-zig-toolchain's 5/6/10 stays.
+- **5a:** the working tree goes to the user as one commit.
+
+**Also:** `tests/fold.f90` (folded PARAMETERs from atan, acos, log, exp and
+real powers, real(4) and real(8), compared at run time with the program's
+own libm), so `ci-smoke.sh` checks folding on the six native runners of
+`test.yml`. Passes locally on linux-64 with build 0.
+
+**Builds (2026-12-04):** gamma linux-64 + linux-aarch64 (local channel's
+llvm-zig 0); omicron `~/flang-pixi-scratch/b1`: osx-arm64 flang-zig on the
+prototype's llvm-zig `zig_318c1d0_0`, osx-64 llvm-zig + flang-zig under
+Rosetta; kappa win-64 + win-arm64 (llvm-zig rebuilt: kappa kept none).
+
+## 2026-12-03 — macOS flang-zig 23.1.5 cannot fold libm intrinsics (OPEN BUG); 23.1.5 retain entry
+
+**Found by r-zig-pixi's build-15 survey, confirmed on omicron.** Both macOS
+flang-zig 23.1.5 builds (osx-arm64 `zig_679338f_0`, osx-64 `zig_6d949fe_0`)
+fold no libm intrinsic. With non-constant use it is only a
+`-Wfolding-failure` warning ("log(real(kind=4)) cannot be folded on host",
+314 per R build, 0 on linux/windows), evaluated at run time. **With a
+constant expression it is a hard error:**
+`double precision, parameter :: pi = 4d0*atan(1d0)` →
+`error: Value of named constant 'pi' (4._8*atan(1._8)) cannot be computed
+as a constant value` (also `log(2.0)`, `exp(1d0)`; real(4) and real(8);
+`flang -fsyntax-only`, exit 1, both subdirs). The linux-64 flang-zig folds
+the same code with a macOS `--target` (r-zig-pixi repro), so the defect is
+in the macOS-built binary, not the target. Source read
+(`flang/lib/Evaluate/intrinsics-library.cpp`): the `Libm` table has no
+Apple gate (only float Bessel extensions are excluded), so the failing
+lookup is `GetHostRuntimeWrapper` → `SearchHostRuntime`; cause not yet
+isolated. **This corrects the 2026-09 note below that called these
+warnings noise.** Fix = a macOS rebuild (next release or a declared
+hotfix), plus a PARAMETER-folding check in the flang-zig recipe test.
+
+**Root cause (2026-12-03, measured): zig's Mach-O linker drops the addend
+of a data pointer whose target is a weak (coalesced) symbol.** Probes on
+osx-arm64: every host-runtime fold fails (real, complex, Bessel, gamma,
+erfc_scaled, real**real, real(10)); `sqrt` (folded natively) works — so
+the whole table lookup is empty, not one function. flang's tables are
+`StaticMultimapView{begin_, end_ = &table[0] + N}` over `static constexpr`
+members of class templates (weak symbols on Mach-O); with the addend
+lost, `end_ == begin_` and every `equal_range` is empty, no crash.
+Reproducer `tests/macho-weak-addend/weak_addend.cpp` (zig 0.17.1,
+`zig c++ -O2 -target aarch64-macos.11.0-none` / `x86_64-macos.11.0-none`):
+`&X::arr[1] - &X::arr[0]` and `+4` print **0** for inline-static and
+template-static members, correct for plain globals and file-static
+arrays; linux target correct; **the same zig-compiled object linked by
+Apple `ld` (`xcrun clang++ r.o`) is correct** → linker bug, not codegen.
+Scope: any C++ (or C) linked by zig for macOS that stores `&weak_sym + k`
+in data — all of our macOS binaries (flang, lld, llvm tools) and anything
+consumers link with zig on macOS. Probably present since our first macOS
+builds (the 2026-10-01 "noise" warnings were on zig 0.16). Fix options in
+the next-actions item.
+
+**Upstream status and mechanism (2026-12-03, measured):** not conda-forge
+specific — official ziglang.org 0.17.0, 0.17.1 and master
+0.18.0-dev.1385+f20d3fbca (2026-12-02) all fail the reproducer on arm64
+and x86_64; Apple ld on the same object is right. Mechanism: the linker
+rebases each slot to the correct `S+A`, then writes the **weak-bind
+table without `BIND_OPCODE_SET_ADDEND_SLEB`** (raw opcodes: set symbol,
+type pointer, `DO_BIND` ×3), so dyld overwrites the slots with `S+0` at
+load; Apple ld emits `<weak-def-coalesce>/sym + 0x10`. Matches
+`src/link/MachO/dyld_info/bind.zig` (addend only written on a symbol
+change). No Codeberg/GitHub issue or fix found; zig's new MachO2 linker
+(`-fnew-linker`, experimental; not a `zig c++` option) has its own bind
+addend issue #37299; zig has no LLD fallback for Mach-O (#37522).
+**Workaround measured:** `-fvisibility=hidden` → no exported weak defs →
+`weak_bind_size 0`, reproducer correct (`-fvisibility-inlines-hidden`
+alone does not help). New `scripts/check-macho-weak-addend.py`: per
+non-GOT weak bind, compares the stored (rebased) value with the bound
+symbol's export address. Published osx-arm64 `flang-23`: 37,168 data
+weak binds, **91 lose an offset** (86 `TypeVectorStorage<…>::values+40/80`,
+5 `HostRuntimeLibrary<…>::table+N`) — all in the folding tables; `bbc`
+the same 91; osx-64 `flang-23` **133**; osx-arm64 `lld` 0 (892 weak
+binds), `libomp.dylib` 0. Checker false positives found and removed: 1,000
+flang slots store the address of the weak function's `__stubs` entry
+(same function after the bind — benign, skipped), and 30 RTTI name
+pointers carry bit 63 (libc++'s non-unique type_info flag on Apple arm64,
+bind addend -2^63, correct — the checker now compares all 64 bits).
+r-zig-pixi's source reading (evidence in
+`/data/gamma/luciorq/workspaces/temp/r-zig-pixi/b15/macho-addend/upstream/`):
+bind entries sort by (segment, symbol, offset) and `SET_ADDEND_SLEB` is
+written only on a symbol change (`bind.zig` Bind :177/:204, WeakBind
+:432/:448); dyld keeps the addend as running state, so later slots of one
+symbol get the first slot's addend; the per-segment addend reset with a
+single `DONE` can leak a stale addend across segments. **Regular binds to
+imported symbols have the same defect** (data pointers `&imported + k`
+with several k). Pattern present since 0.11/0.12; zig's own libc++ is
+built `-fvisibility=hidden` (not affected). conda-forge's zig (not
+upstream) carries patches that route `-fuse-ld=lld` to ld64.lld for
+Mach-O.
+
+**Fix chosen by the user (2026-12-03): hidden visibility, one zig linker.**
+flang-zig `build.sh` adds `-fvisibility=hidden` on osx-*, runs
+`check-macho-weak-addend.py` (copy in the recipe dir) as a tripwire over
+every Mach-O executable, and the recipe test compiles `fold.f90`
+(PARAMETERs from atan/acos/log/exp/atan2/complex exp and real powers,
+real(4)/real(8)) with `-fsyntax-only` on all six subdirs. Prototype:
+osx-arm64 on omicron (scratch `~/flang-pixi-scratch/fold-fix`, removed).
+
+**Prototype result (osx-arm64, 2026-12-03, CPU_COUNT=3): fixed.**
+llvm-zig 23.1.5 (unchanged recipe, `zig_318c1d0_0`) 61 min, flang-zig
+~28 min. Tripwire on the recipe's own binaries: `flang-23` 35,330 weak
+binds, **0 corrupted** (published: 91); `bbc`, `tco`, `fir-opt`,
+`fir-lsp-server`, `f18-parse-demo` 0. Recipe test `fold.f90` passes.
+New vs published package on omicron: every probe (atan/acos/log/exp/
+atan2/complex exp/bessel/gamma/erfc_scaled/real**real, the r-zig-pixi
+probes) passes vs fails (`sqrt` passes on both; `real(10)` is not a
+target type on arm64 — probe N/A); r-zig-pixi's `fcheck.py` over the 8
+affected CRAN packages: **80/80 files clean, 0 fold warnings** (published:
+28 files fail, 9 fold errors + module cascades, 573 fold warnings).
+Two tripwire bugs fixed during the prototype: it first scanned llvm-zig's
+host tools in `$PREFIX/bin` (llvm-readobj: 3 lost offsets in
+`MSP430AttributeParser::DisplayRoutines`, not linked into flang;
+llvm-zig is build-only) — a timestamp filter failed (host files are newer
+than the build start), so the checker now takes `--new-in-prefix PREFIX`
+(files no `conda-meta` record owns). llvm-zig's other 130 tools: 0
+corrupted (clang 51,944 weak binds). Saved:
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-fold-fix/` (prototype
+flang-zig — **build number 0, same file name as the broken published
+one, never upload it** — reusable osx-arm64 llvm-zig, evidence, README).
+Remaining: the build number (hotfix vs next release), osx-64, and
+r-zig-pixi's build 16.
+
+**Impact (r-zig-pixi, measured 2026-12-03; evidence in
+`/data/gamma/luciorq/workspaces/temp/r-zig-pixi/b15/flang-fold/`):** all
+414 CRAN + Bioconductor 3.23 packages with Fortran, `-fsyntax-only` on
+osx-arm64 vs linux-64 control: **8 CRAN packages fail on macOS only**
+(15 constant sites: QTLRel, dglars, LMest, BTSR, Delaporte, HMMextra0s,
+fmri, tweedie; functions atan/datan, acos, log, real**real), 21 more
+reached as dependents (tweedie → cplm, mvabund, ChainLadder, …; four
+Bioconductor packages via cplm/Maaslin2). osx-64 identical. 257 packages
+show 26,263 run-time-only warnings. win-64, win-arm64 and linux-aarch64
+not yet probed (probe file in `b15/flang-fold/confirm/scripts/probe`).
+Suggested regression test: PARAMETERs from atan, acos, log, exp and a
+real power, real(4) and real(8), `-fsyntax-only` on every subdir.
+
+**retain:** `scripts/build-alignment.json` gains `"23.1.5"`: lld 0 / flang
+0 / flang-rt 1 / llvm-openmp 1 (r-zig-compilers 4.6.2 `_11`.. pin them);
+without it the next release's prune deletes them. r-zig-pixi reports
+nothing pins 23.1.1 6/7/11 any more (0 of 336 pin rows) — dropping that
+entry is the user's call.
 
 ## 2026-11-12 — 23.1.5 published; flang-rt-zig / llvm-openmp build 1 pins `llvm-openmp ==23.1.5 zig_*`
 

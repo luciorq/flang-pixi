@@ -220,13 +220,27 @@ never commit.
 
 ## What remains (in order)
 
+0. **macOS flang-zig fold fix (2026-12-03, docs/10 entry of that date).**
+   zig's Mach-O linker (every version through 0.18.0-dev master) writes
+   weak binds without addends; flang's folding tables lost 91 (arm64) /
+   133 (x86_64) pointers, so no libm intrinsic folded and
+   `parameter :: pi = 4d0*atan(1d0)` failed (8 CRAN packages). Fix in the
+   working tree: `-fvisibility=hidden` on osx-* in flang-zig `build.sh`,
+   tripwire `check-macho-weak-addend.py --new-in-prefix`, recipe test
+   `fold.f90` on all subdirs. osx-arm64 prototype built and verified on
+   omicron. **User decisions 2026-12-04: flang-zig build 1 on all six
+   subdirs as a release of its own** (lld 0 / flang-rt 1 / llvm-openmp 1
+   unchanged, `lld_build` stays 0; `release` flang-zig 1, `next_release`
+   flang-zig 2), osx-64 included, no upstream report, the 23.1.1 6/7/11
+   `retain` entry dropped. Builds in progress (docs/10 2026-12-04);
+   r-zig-pixi then does its build 16 (pin bump only).
 1. **r-zig-pixi release 11** (their track, PR #48): pins 23.1.5 (flang-zig
    0, flang-rt-zig 1, `llvm-openmp zig_*_1`), universe first, win-arm64
    added. Nothing to do here unless it reports a toolchain problem.
 2. **Retained 23.1.1 builds:** drop a `retain` entry only when no
    published consumer pins it any more (r-zig-toolchain 5/6/10; the 6/7/11
-   set once r-zig-pixi's 23.1.1-based builds are gone).
-3. **Next release** at `next_release` (lld 1 / flang 1 / flang-rt 2 /
+   entry was dropped 2026-12-04).
+3. **Next release** at `next_release` (lld 1 / flang 2 / flang-rt 2 /
    llvm-openmp 2, llvm-zig 1; bump flang-zig's `lld_build`). Candidate: the
    upstream-zig switch (docs/19 §6): sha-pinned tarball per build host, own
    cc/c++/ar/ranlib/rc shims (`-mcpu=baseline` is already explicit),

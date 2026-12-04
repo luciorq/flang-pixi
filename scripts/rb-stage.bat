@@ -1,7 +1,9 @@
 @echo off
 REM Windows twin of rb-stage.sh: build one package with standalone rattler-build
 REM (variants.yaml honoured) and copy the result into channel\<subdir>.
-REM   scripts\rb-stage.bat <package> [target_platform]
+REM   scripts\rb-stage.bat <package> [target_platform] [extra rattler-build args...]
+REM   (extra args as in rb-stage.sh, e.g. -c https://prefix.dev/universe so a
+REM   stage finds a published package its tests need)
 REM Env: RB_OUT (output/work dir, default %ROOT%\rb-out), RB_TEST (native|skip).
 setlocal EnableDelayedExpansion
 set "PKG=%~1"
@@ -11,6 +13,13 @@ for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 set "HOST=win-64"
 set "TARGET=%~2"
 if "%TARGET%"=="" set "TARGET=%HOST%"
+set "EXTRA="
+:argloop
+if "%~3"=="" goto argsdone
+set "EXTRA=!EXTRA! %3"
+shift /3
+goto argloop
+:argsdone
 set "BP="
 set "TEST=%RB_TEST%"
 if not "%TARGET%"=="%HOST%" (
@@ -25,7 +34,7 @@ REM (2026-10-07: 20 GB of a failed win-arm64 attempt filled kappa's disk).
 rmdir /s /q "%RB_OUT%\bld" 2>nul
 set "CHAN=file:///%ROOT:\=/%/channel"
 echo == rattler-build %PKG% -^> %TARGET% (build %HOST%, test=!TEST!, out=%RB_OUT%)
-rattler-build build --recipe "%ROOT%\packages\%PKG%\recipe\recipe.yaml" --variant-config "%ROOT%\packages\%PKG%\recipe\variants.yaml" --target-platform %TARGET% !BP! --test !TEST! -c "%CHAN%" -c conda-forge --output-dir "%RB_OUT%"
+rattler-build build --recipe "%ROOT%\packages\%PKG%\recipe\recipe.yaml" --variant-config "%ROOT%\packages\%PKG%\recipe\variants.yaml" --target-platform %TARGET% !BP! --test !TEST! -c "%CHAN%" -c conda-forge --output-dir "%RB_OUT%" !EXTRA!
 if errorlevel 1 exit /b 1
 REM tripwire: no C-stdlib floor above the recipe's c_stdlib_version
 for /f "delims=" %%F in ('dir /b /o-d "%RB_OUT%\%TARGET%\%PKG%-*.conda"') do ( set "BUILT=%RB_OUT%\%TARGET%\%%F" & goto :gotbuilt )

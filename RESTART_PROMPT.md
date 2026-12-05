@@ -31,10 +31,9 @@ numbered docs; this file is the map.
   docs/10 2026-11-12). Keep universe's Base and Overrides empty.
 - **Retained** beside it (`retain` in `scripts/build-alignment.json`, keyed
   by version): the 23.1.5 lld `_0` / flang `_0` / flang-rt `_1` /
-  llvm-openmp `_1` set (r-zig-pixi release 11 pins flang-zig `_0`) and the
-  18 23.1.1 files of the first aligned release (lld `_5` / flang `_6` /
-  flang-rt `_10`, zig 0.16.0; r-zig-toolchain pins them). The second
-  release's 23.1.1 6/7/11 files were pruned 2026-12-04. `next_release`: lld-zig 1, flang-zig 1,
+  llvm-openmp `_1` set (published r-zig builds pin flang-zig `_0`). No
+  23.1.1 file is left: 6/7/11 pruned 2026-12-04, 5/6/10 deleted in r-zig's
+  universe trim 2026-12-05 with its r-zig-toolchain consumers. `next_release`: lld-zig 1, flang-zig 1,
   flang-rt-zig 2, llvm-openmp 2, llvm-zig 1.
 - **Every published file is libc-only at load time** (docs/18 §6.1; the
   allowlist tripwire runs at the end of every build): Linux NEEDED = glibc +
@@ -188,8 +187,8 @@ build 1).
     violations (`scripts/check-load-deps.sh`).
 14. **Consumer contract (2026-10-07):** build strings end in `_<N>`;
     release builds a published consumer pins (`retain` in
-    `build-alignment.json`, keyed by version since 23.1.5: 23.1.1 lld 5/6,
-    flang 6/7, flang-rt 10/11) are never pruned;
+    `build-alignment.json`, keyed by version since 23.1.5; now only 23.1.5
+    lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1) are never pruned;
     flang-zig pins its lld-zig by build string from build 7 (`lld_build`
     recipe context, bump with each release; 23.1.5: `lld_build` 0). r-zig-pixi's `atexit`
     auto-export report: reproduced on upstream 0.16.0 and 0.17.0, parked as
@@ -243,9 +242,10 @@ never commit.
 1. **r-zig-pixi release 11** (their track, PR #48): pins 23.1.5 (flang-zig
    0, flang-rt-zig 1, `llvm-openmp zig_*_1`), universe first, win-arm64
    added. Nothing to do here unless it reports a toolchain problem.
-2. **Retained 23.1.1 builds:** drop a `retain` entry only when no
-   published consumer pins it any more (r-zig-toolchain 5/6/10; the 6/7/11
-   entry was dropped 2026-12-04).
+2. **Retained builds:** drop a `retain` entry only when no published
+   consumer pins it any more. 23.1.1 is gone (2026-12-04 / 2026-12-05);
+   23.1.5 flang-zig `_0` goes when r-zig-pixi says no published build
+   pins it.
 3. **Next release** at `next_release` (lld 1 / flang 2 / flang-rt 2 /
    llvm-openmp 2, llvm-zig 1; bump flang-zig's `lld_build`). Candidate: the
    upstream-zig switch (docs/19 §6): sha-pinned tarball per build host, own

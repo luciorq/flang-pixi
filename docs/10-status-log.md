@@ -38,10 +38,10 @@ release 11.
 macOS fold fix, 2026-12-04 entry), flang-rt-zig 1, llvm-openmp 1
 (`release` in `scripts/build-alignment.json`; `check-build-alignment.py`
 OK). Retained beside it (`retain` in the same file): the 23.1.5 set
-r-zig-pixi release 11 pins (lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1)
-and the 23.1.1 builds r-zig-toolchain pins (lld 5 / flang 6 / flang-rt
-10); the 23.1.1 6/7/11 set was pruned 2026-12-04 (keep 6, retained 42,
-deleted 18). `test.yml` run 47381573839 against universe is green on
+r-zig-pixi's published builds pin (lld 0 / flang 0 / flang-rt 1 /
+llvm-openmp 1). No 23.1.1 file is left on universe: 6/7/11 was pruned
+2026-12-04, 5/6/10 went in r-zig's universe trim 2026-12-05 together with
+its r-zig-toolchain consumers (prune now: keep 6, retained 24, delete 0). `test.yml` run 47381573839 against universe is green on
 all six runners. flang-rt-zig requires the channel's `llvm-openmp
 ==23.1.5 zig_*`, a dependency that strict channel priority filters, so
 **consumers list universe before conda-forge**; universe has no base or
@@ -57,9 +57,13 @@ switches to this release.
 1. **r-zig-pixi** (user's track): its release 11 pins flang-zig 0,
    flang-rt-zig 1 and `llvm-openmp zig_*_1` with universe first; we own
    only handoff §6–§7 there.
-2. **Retained 23.1.1 builds:** drop a `retain` entry in
-   `scripts/build-alignment.json` only when no published consumer pins it
-   (r-zig-toolchain: 5/6/10; the 6/7/11 entry was dropped 2026-12-04).
+2. **Retained builds:** drop a `retain` entry in
+   `scripts/build-alignment.json` only when no published consumer pins it.
+   Both 23.1.1 entries are gone (6/7/11 2026-12-04; 5/6/10 2026-12-05, in
+   r-zig's universe trim); only 23.1.5 lld 0 / flang 0 / flang-rt 1 /
+   llvm-openmp 1 remains. prune-universe.py and check-build-alignment.py
+   stop at 50 variants per package (prefix.dev's page cap, found by that
+   trim) instead of reading a cut list.
 3. **Next release** at the `next_release` numbers (lld-zig 1, flang-zig 2,
    flang-rt-zig 2, llvm-openmp 2, llvm-zig 1; bump flang-zig's
    `lld_build`). Candidate content: the upstream-zig switch (docs/19 §6);

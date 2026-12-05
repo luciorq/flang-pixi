@@ -19,9 +19,11 @@ files below. `lld_build` stays 0.
 
 Retained (`retain` in `scripts/build-alignment.json`): the 23.1.5 lld 0 /
 flang 0 / flang-rt 1 / llvm-openmp 1 set (r-zig-pixi release 11 pins
-flang-zig `_0`) and the 23.1.1 lld 5 / flang 6 / flang-rt 10 set
-(r-zig-toolchain). The 23.1.1 lld 6 / flang 7 / flang-rt 11 entry was
+flang-zig `_0`). The 23.1.1 lld 6 / flang 7 / flang-rt 11 entry was
 dropped; prune deleted those 18 files (keep 6 / retained 42 / delete 18).
+The 23.1.1 lld 5 / flang 6 / flang-rt 10 set followed on 2026-12-05 in
+r-zig's universe trim, with its r-zig-toolchain consumers; its `retain`
+entry is gone (prune: keep 6 / retained 24 / delete 0).
 Alignment OK, `release` 0/1/1/1.
 
 How it went out: staging pre-release `staging-23.1.5-b1-20261204` (24
@@ -125,7 +127,7 @@ rattler-build -v upload prefix --channel universe --skip-existing ^
 python3 scripts/prune-universe.py --apply && python3 scripts/check-build-alignment.py && gh workflow run test.yml
 ```
 
-## First aligned release PUBLISHED 2026-10-07 — lld-zig 5 / flang-zig 6 / flang-rt-zig 10 on all six subdirs (RETAINED: r-zig-toolchain pins these exact builds)
+## First aligned release PUBLISHED 2026-10-07 — lld-zig 5 / flang-zig 6 / flang-rt-zig 10 on all six subdirs (retained until 2026-12-05, then deleted with r-zig-toolchain in r-zig's universe trim)
 
 One line per package, one build number per release (docs/13 rule). Verify
 after upload with `python3 scripts/check-build-alignment.py` (expects the

@@ -14,6 +14,7 @@
 # zigc.lib, api-ms-win-crt-*.lib UCRT import libs, system import libs).
 # Harvest those into GNU names:
 #   crt2.obj                -> crt2.o
+#   dllcrt2.obj             -> dllcrt2.o      (from a second, -shared link)
 #   libmingw32.lib          -> libmingw32.a
 #   compiler_rt.lib         -> libgcc.a        (zig's libgcc replacement)
 #   zigc.lib + api-ms-*.lib -> libmsvcrt.a    (merged via llvm-ar MRI ADDLIB)
@@ -90,6 +91,26 @@ foreach ($a in $arts) {
                              Copy-Item $a (Join-Path $DestLib ("lib" + $base + ".a")) -Force }
     }
 }
+
+# dllcrt2.o: the DLL entry object (DllMainCRTStartup) that flang's MinGW
+# driver puts first on every `-shared` link. The .exe link above never
+# builds it, so until flang-rt-zig 2 `flang -shared` failed with "could not
+# open 'dllcrt2.o'" (docs/10 2026-12-04, found by r-zig-pixi). A second,
+# -shared zig link makes zig materialize dllcrt2.obj; harvest only that.
+& cmd /c "`"$env:ZIG_CC`" --target=$ZigTarget -shared -v `"$work\t.c`" -o `"$work\t.dll`" > `"$work\vdll.txt`" 2>&1"
+$dllLine = ([IO.File]::ReadAllText("$work\vdll.txt") -split "`n" | Where-Object { $_ -match 'lld-link' } | Select-Object -First 1)
+$dllcrt = $null
+foreach ($t in ($dllLine -split '\s+' | Where-Object { $_ -match 'dllcrt2\.obj$' })) {
+    $p = $t
+    if ($p -notmatch '^[A-Za-z]:') { $p = Join-Path (Get-Location).Path $p }
+    if (Test-Path $p) { $dllcrt = (Resolve-Path $p).Path }
+}
+if (-not $dllcrt) {
+    Write-Host "=== zig -shared -v output (no dllcrt2.obj found) ==="
+    Write-Host ([IO.File]::ReadAllText("$work\vdll.txt"))
+    Write-Error "no dllcrt2.obj on the zig -shared link line"; exit 1
+}
+Copy-Item $dllcrt (Join-Path $DestLib 'dllcrt2.o') -Force
 
 # Merge zigc + UCRT api-set import libs into libmsvcrt.a (the name flang's
 # driver asks for). llvm-ar MRI ADDLIB merges archives member-safely.

@@ -131,7 +131,8 @@ build:
   #    conda-forge's libomp in through universe's base-channel relation.
   #    lld-zig / flang-zig stay 0.
   # NEXT: 2 — the upstream-zig switch (docs/19 §6); `next_release` in
-  #    scripts/build-alignment.json.
+  #    scripts/build-alignment.json. Also ships dllcrt2.o on Windows
+  #    (extract-zig-crt.ps1), so `flang -shared` links (docs/10 2026-12-04).
   number: 1
 
 outputs:
@@ -376,6 +377,8 @@ outputs:
               - where /r "%LIBRARY_LIB%\clang" libflang_rt.runtime.a
               - where /r "%LIBRARY_LIB%\clang" omp_lib.mod
               - if not exist "%LIBRARY_PREFIX%\x86_64-w64-mingw32\lib\libomp.dll.a" if not exist "%LIBRARY_PREFIX%\aarch64-w64-mingw32\lib\libomp.dll.a" exit 1
+              # the DLL entry object `flang -shared` links first (docs/10 2026-12-04)
+              - if not exist "%LIBRARY_PREFIX%\x86_64-w64-mingw32\lib\dllcrt2.o" if not exist "%LIBRARY_PREFIX%\aarch64-w64-mingw32\lib\dllcrt2.o" exit 1
 
       # The real proof: compile AND link AND run a Fortran program.
       - script:
@@ -418,6 +421,11 @@ outputs:
               - flang.exe -fopenmp omp_many_args.f90 -o omp_many_args.exe
               - set OMP_NUM_THREADS=4
               - omp_many_args.exe
+              # A Fortran DLL and an exe that calls it through the import
+              # library: `flang -shared` needs dllcrt2.o (docs/10 2026-12-04).
+              - flang.exe -shared dll_lib.f90 -o dll_lib.dll -Wl,--out-implib,libdll_lib.dll.a
+              - flang.exe dll_main.f90 -L. -ldll_lib -o dll_main.exe
+              - dll_main.exe
         requirements:
           run:
             - flang-zig ==${{ version }}
@@ -428,6 +436,8 @@ outputs:
             - omp_directives.f90
             - omp_lib_use.f90
             - omp_many_args.f90
+            - dll_lib.f90
+            - dll_main.f90
     about:
       homepage: https://flang.llvm.org
       license: Apache-2.0 WITH LLVM-exception

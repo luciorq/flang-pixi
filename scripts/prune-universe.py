@@ -25,7 +25,13 @@ def gql(key, query, variables=None):
 
 def variants(key, name):
     d = gql(key, '{ channel(name:"universe") { packages(filters:{name:{eq:"%s"}}, limit:1) { page { variants(includeHidden:true, limit:500) { page { filename platform } } } } } }' % name)
-    return [(v["platform"], v["filename"]) for pk in d["data"]["channel"]["packages"]["page"] for v in pk["variants"]["page"]]
+    out = [(v["platform"], v["filename"]) for pk in d["data"]["channel"]["packages"]["page"] for v in pk["variants"]["page"]]
+    # prefix.dev returns at most 50 variants per page whatever `limit` asks
+    # (seen 2026-12-05 by r-zig's universe trim); stop instead of reading a
+    # cut list.
+    if len(out) >= 50:
+        sys.exit("%s: %d variants returned, the page cap; the list may be cut" % (name, len(out)))
+    return out
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--apply", action="store_true"); ap.add_argument("--version")

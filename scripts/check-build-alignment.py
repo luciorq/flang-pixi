@@ -28,6 +28,12 @@ def from_universe(version):
     newest = {}
     for pkg in PKGS:
         d = gql(key, '{ channel(name:"universe") { packages(filters:{name:{eq:"%s"}}, limit:1) { page { variants(includeHidden:true, limit:500) { page { filename platform } } } } } }' % pkg)
+        n = sum(len(pk["variants"]["page"]) for pk in d["data"]["channel"]["packages"]["page"])
+        # prefix.dev returns at most 50 variants per page whatever `limit` asks
+        # (seen 2026-12-05 by r-zig's universe trim); stop instead of reading a
+        # cut list.
+        if n >= 50:
+            sys.exit("%s: %d variants returned, the page cap; the list may be cut" % (pkg, n))
         for pk in d["data"]["channel"]["packages"]["page"]:
             for v in pk["variants"]["page"]:
                 m = RX.match(v["filename"])

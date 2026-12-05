@@ -68,6 +68,12 @@ switches to this release.
    flang-zig build 1 on all six subdirs (2026-12-04 entry). r-zig-pixi
    does its build 16 (pin flang-zig `*_1`); when no published consumer
    pins flang-zig `_0` any more, drop it from the 23.1.5 `retain` entry.
+4a. **Windows `flang -shared` (2026-12-04 entry):** fix in the recipe
+   (user decision 2026-12-05: next build, no out-of-cycle release):
+   `extract-zig-crt.ps1` harvests `dllcrt2.obj` from a second `-shared` zig
+   link; the recipe tests check `dllcrt2.o` and build + call a Fortran DLL
+   (`dll_lib.f90` / `dll_main.f90`). Ships with flang-rt-zig 2; first real
+   run of the new script is that build.
 5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done).
 6. **First GHA `build.yml` run** (census) — the rewritten workflow is still
    unrun.
@@ -145,6 +151,31 @@ verified via GraphQL (not hidden, not quarantined). `prune-universe.py
 `test.yml` against universe: run 47381573839 green on all six runners
 (fold ok, SMOKE PASS, OPENMP PASS). The staging pre-release was
 deleted. r-zig-pixi was sent the six build strings for its build 16.
+
+**Downstream confirmation (r-zig-pixi build 16 wave A, 2026-12-05).** R
+built with flang-zig `*_1` on osx-arm64 and osx-64: 0 "cannot be folded on
+host" warnings (build 0: 314 per build), 0 `-Wfolding-failure`, 0
+constant-value errors; one `-Wfolding-exception` "underflow on division"
+in LAPACK's `dlamch.f` remains (an intended underflow, not a host-runtime
+lookup). Its foldconst / foldconst77 checks build on both macOS arches and
+linux-64. The r-zig lock moved only the six flang-zig records. win-64
+(kappa): R build, verify, smoke and strict foldconst/foldconst77 ok, 0
+fold failures. **`flang -shared` on Windows (found by r-zig-pixi, cause measured on kappa
+2026-12-05):** a bare `flang -shared fold.f90 -o fold.dll` fails with
+`ld.lld: error: could not open 'dllcrt2.o'`, with every build since the
+first Windows release (R packages link through the toolchain's `gcc.exe`
+driver and are unaffected). Cause: flang-rt-zig's `extract-zig-crt.ps1`
+harvests zig's MinGW CRT from the verbose link of an **.exe**, so
+`Library\x86_64-w64-mingw32\lib` gets `crt2.o` but never `dllcrt2.o`, which
+the MinGW driver puts first on a `-shared` link (`-e DllMainCRTStartup`).
+Hand fix verified (kappa, flang-zig `_1` + flang-rt-zig `_1` from
+universe): `dllcrt2.obj` from a `zig cc --target=x86_64-windows-gnu -shared
+-v` link, copied in as `dllcrt2.o` → `flang -shared` links, and a Fortran
+exe linked against the DLL's import library calls into it correctly. The
+`-lgcc_s` on the same link line needs no stub (lld links without it).
+Exe links unchanged. Fix belongs in flang-rt-zig's next build (harvest
+`dllcrt2.obj` from a second, `-shared` zig link; same for win-arm64). Done in the recipe
+2026-12-05 (Next actions 4a).
 
 ## 2026-12-03 — macOS flang-zig 23.1.5 cannot fold libm intrinsics (OPEN BUG); 23.1.5 retain entry
 

@@ -101,9 +101,10 @@ jobs:
         shell: bash
         run: |
           echo "## ${{ matrix.label }}" >> "$GITHUB_STEP_SUMMARY"
+          # wmic is gone from the windows-2025 and windows-11-arm images (PR #1).
           { echo '```'; uname -a
             nproc 2>/dev/null || sysctl -n hw.ncpu
-            (free -g 2>/dev/null || sysctl -n hw.memsize 2>/dev/null || wmic ComputerSystem get TotalPhysicalMemory) | head -3
+            (free -g 2>/dev/null || sysctl -n hw.memsize 2>/dev/null || powershell -NoProfile -Command '(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory' || true) | head -3
             df -h . 2>/dev/null || true
             echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: free disk space (linux)

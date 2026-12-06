@@ -442,9 +442,16 @@ Stays:
   **the X86;AArch64 measurement** (omega, if the user approves):
   llvm-zig linux-64 + flang-zig, built with upstream zig so it doubles as
   the first upstream LLVM build.
-- **E6 — the release**: llvm-zig, lld-zig, flang-zig, flang-rt-zig on six
-  subdirs, `next_release` numbers, each subdir to the local channel as its
-  tests pass.
+- **E6 — DONE 2026-12-06:** all six subdirs built with upstream zig
+  0.17.1 at the `next_release` numbers (llvm 1, lld 1, flang 2, flang-rt
+  2, llvm-openmp 2). Native subdirs pass every recipe test; the 24
+  non-llvm-zig files are in delta's local channel. The build strings and
+  the two fixes found on the way are in docs/10 2026-12-06: shims drop
+  `--exclude-libs`, and the Windows build trees are dropped after install.
+  Next: hosted CI (the gate), then the user's publish decision. Was: **the
+  release**: llvm-zig, lld-zig, flang-zig, flang-rt-zig on six subdirs,
+  `next_release` numbers, each subdir to the local channel as its tests
+  pass.
 
 ## 7. OpenMP: pin `llvm-openmp >=23` on unix too
 

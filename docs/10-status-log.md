@@ -377,6 +377,66 @@ script a running bash is executing. bash reads it by offset, so install
 the new version under a new name and `mv` it into place; the running
 copy keeps the old inode.
 
+**kappa: flang-zig win-64 passed** (`zig_23b936f_2`; lld-zig
+`zig_2c0d875_1` before it). C: dipped to 7 GB free during flang-zig's
+packaging and tests, again with the CMake build tree still in place.
+Afterwards it was back at 24.6 GB. **Decision:** flang-zig's build.bat
+drops `build\` after install, like llvm-zig's. A stale E4 test dir and a
+duplicate llvm-zig output were deleted. Before the win-arm64 chain, the
+11 GB package cache (`fp4\rcache`) is cleared as well.
+
+**E6 results: all six subdirs built with upstream zig 0.17.1 (native
+subdirs pass every recipe test; every subdir has stdlib floor OK):**
+
+| subdir | llvm-zig 1 | lld-zig 1 | flang-zig 2 | flang-rt-zig 2 / llvm-openmp 2 |
+|---|---|---|---|---|
+| linux-64 (omega, 13:01–14:27Z) | `zig_24129aa_1` | `zig_89e26e6_1` | `zig_7bf36c0_2` | `zig_89e26e6_2` (floor 2.17) |
+| win-64 (kappa) | `zig_3562d37_1` | `zig_2c0d875_1` | `zig_23b936f_2` | `zig_2c0d875_2` |
+| osx-arm64 (omicron) | `zig_8dd7457_1` | `zig_305a1c2_1` | `zig_b90f9a9_2` | `zig_305a1c2_2` (libomp 1,649 exports, no `___dso_handle`; floor 11.0) |
+| linux-aarch64 (omega, cross, tests skipped, 14:27–15:56Z) | `zig_133fd16_1` | `zig_0088a70_1` | `zig_8e28fb7_2` | `zig_0088a70_2` (floor 2.17) |
+| osx-64 (omicron, Rosetta, native tests) | `zig_f3ff05c_1` | `zig_b1f408d_1` | `zig_d2df891_2` | `zig_b1f408d_2` (libomp tripwire OK, 1,768 exports; floor 11.0) |
+| win-arm64 (kappa, cross, tests skipped) | `zig_3821654_1` | `zig_6573887_1` | `zig_9b7c308_2` | `zig_6573887_2` (load-dep allowlist OK) |
+
+win-64 chain ended `E6C-RESULT=0`, with C: at 20.6 GB free. The
+win-arm64 cross chain then started at 33.9 GB free, after the cache
+cleanup. omega's chain ended `E6L-RESULT=0`. Its packages and logs are in
+gamma `temp/flang-pixi-e6/`, and `~/flang-pixi-scratch` on omega is
+removed. omicron's chain ended `E6M-RESULT=0` (17:17Z). Its packages
+and log are in the same place, and `~/rz/flang-e6` is deleted.
+
+**E6 done (2026-12-06 12:29 kappa time, `E6A-RESULT=0`).** All 30
+packages are in gamma `temp/flang-pixi-e6/channel/<subdir>`; the kappa
+copies were checked by SHA-256 before `fp4` was deleted. The kappa lock
+is removed and C: has 43 GB free. No scratch is left on omega, omicron or
+kappa.
+
+The 24 non-llvm-zig files (lld-zig 1, flang-zig 2, flang-rt-zig 2,
+llvm-openmp 2 × 6 subdirs) were pushed to delta's local universe channel
+with `rz-push.sh add flang` (index: 765 files). r-zig-pixi and
+libs-zig-pixi have the build strings. llvm-zig is not pushed (rule).
+Nothing is published. Hosted CI is the gate, and publishing waits for the
+user.
+
+**SEC-1 check (r-zig's question, its record feat-just-works F60):** can
+any of our packages put an empty element into LD_LIBRARY_PATH, DYLD_*,
+PATH or an rpath when a variable is unset? **No.** Audited on the E6
+linux-64 and osx-arm64 packages, all five per subdir:
+- **Activation scripts:** none exist; no `etc/conda/activate.d` in any
+  package.
+- **ELF run paths:** 136 entries, every element `$ORIGIN`-relative or
+  absolute, none empty.
+- **Mach-O LC_RPATH:** 134 entries, all `@loader_path/`,
+  `@loader_path/../lib` or `@loader_path/../../lib`.
+- **flang `.cfg` files:** only `<CFGDIR>`-based `-L`/`-rpath` lines, no
+  environment variables.
+- **Shims:** build-time only, never shipped.
+- **LLVM's `intercept-build`:** sets LD_PRELOAD and DYLD_INSERT_LIBRARIES
+  to one absolute path without concatenating. This is upstream code.
+- **Windows:** no rpath, and nothing ships that edits PATH.
+
+Not affected, so no message was sent (r-zig asked for one only if
+affected).
+
 ## 2026-12-04 — flang-zig 23.1.5 build 1 (macOS fold fix) on all six subdirs — PUBLISHED
 
 **User decisions (2026-12-04), on the open items of the 2026-12-03 entry:**

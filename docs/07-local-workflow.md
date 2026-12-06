@@ -153,6 +153,59 @@ share llvm-zig's.
 - The root workspace's own `.pixi/` (dev tools: zig-probe, rattler-build) is
   small (~1.5 GB) and not worth relocating.
 
+## Building on omicron (macOS, LuLu firewall)
+
+omicron runs the LuLu firewall. Its rules are per executable path, and only
+`~/.pixi/*` and `~/rz/*` may open network connections; `/usr/bin` tools such
+as curl pass anyway. Any other binary that connects, such as a pixi env's
+rattler-build, a tool in rattler-build's build env, or a test program, is
+blocked **and raises an alert someone must answer on omicron's screen**. The
+symptoms look like a bad network (DNS errors, connection resets, "Request
+failed after 3 retries") while curl from the same shell works. Decision
+(user, 2026-12-06): flang's omicron work runs under `~/rz/flang-<run>/`,
+inside the Allow rule made for r-zig-pixi, with a `flang-` name so r-zig's
+cleanups leave it alone.
+
+The way of working needs no manual acceptance:
+
+```bash
+# from gamma: copy the repo (no .git, no .pixi) and any local channel files
+rsync -a --exclude .git --exclude .pixi --exclude rb-out ./ omicron:rz/flang-<run>/repo/
+# on omicron: queue on the shared heavy lock, build, release, all in one
+ssh omicron 'cd ~/rz/flang-<run>/repo && nohup scripts/mac-stage.sh flang-rt-zig osx-arm64 \
+  -c https://prefix.dev/universe > ../stage.log 2>&1 < /dev/null &'
+# afterwards: copy the .conda files back, then remove the run directory
+ssh omicron 'rm -rf ~/rz/flang-<run>'
+```
+
+- `scripts/mac-stage.sh` puts the `.pixi` env, `PIXI_CACHE_DIR`,
+  `RATTLER_CACHE_DIR`, `TMPDIR` and `RB_OUT` inside `~/rz/flang-<run>/`. It
+  takes pixi from `~/.pixi/bin` and runs at nice 19 with half the cores. It
+  queues on `~/rz/heavy.lock` (r-zig's mkdir + `owner.txt` protocol) and
+  releases the lock on exit.
+- `scripts/lulu-guard.sh`, which `rb-stage.sh` and `mac-stage.sh` call,
+  refuses to start on a Mac with LuLu installed when rattler-build, pixi, the
+  repo, a cache, TMPDIR or RB_OUT is outside the allowed directories. It
+  checks before the first network call, so a misplaced tree costs an error,
+  not an alert. `FLANG_PIXI_LULU_ALLOW` changes the allowed list, and
+  `FLANG_PIXI_LULU=off` skips the check.
+- No network retry loops on omicron: every blocked try is one more alert.
+  Fail once and fix the path, or ask the user for a rule.
+- A pixi env moved to a new directory must be reinstalled (it holds
+  absolute paths): delete `.pixi` and let `mac-stage.sh` run `pixi install
+  --locked`.
+- omicron has no working IPv6 either, and rattler-build 0.80 does not fall
+  back to IPv4. If a source download still fails inside `~/rz`, seed
+  `RB_OUT/src_cache` from another host: the key is derived from URL +
+  sha256 only. Copy `<key>_<file>` and `.metadata/<key>.json`, with
+  `lock_file` rewritten, plus the `<key>_extracted/` directory with
+  `extracted_path` naming it: with `extracted_path: null`, rattler-build
+  copies an archive into the work tree without unpacking it (E3,
+  2026-12-06). Inside `~/rz` downloads work, so seeding is rarely needed.
+- Never `ssh -A`, never copy `/usr/bin` tools into home (Gatekeeper kills
+  the copy), never route a download through another project's allowed
+  binary.
+
 ## Cleaning up
 
 ```bash

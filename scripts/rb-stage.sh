@@ -23,6 +23,11 @@ bp=(--build-platform "$host")
 if [[ "$target" == "$host" ]]; then test="${RB_TEST:-native}"; else test="${RB_TEST:-skip}"; fi
 RB_OUT_DEFAULT="$root/rb-out"; [[ -d /data/gamma/luciorq/workspaces ]] && RB_OUT_DEFAULT=/data/gamma/luciorq/workspaces/temp/rb-out
 out="${RB_OUT:-$RB_OUT_DEFAULT}"; mkdir -p "$out"
+# omicron's LuLu: no network from outside its allowed dirs (scripts/lulu-guard.sh).
+. "$root/scripts/lulu-guard.sh"
+lulu_guard "rattler-build=$(command -v rattler-build)" "repo=$root/x" "RB_OUT=$out/x" \
+  "TMPDIR=${TMPDIR:-/tmp}/x" "RATTLER_CACHE_DIR=${RATTLER_CACHE_DIR:-$HOME/Library/Caches/rattler}/x" \
+  "PIXI_CACHE_DIR=${PIXI_CACHE_DIR:-$HOME/Library/Caches/rattler}/x"
 # A failed stage leaves its work tree behind; clear it BEFORE building too
 # (2026-10-07: a failed attempt's 20 GB work dir filled kappa's disk).
 rm -rf "$out/bld"

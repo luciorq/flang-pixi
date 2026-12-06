@@ -246,6 +246,12 @@ for %%T in (llvm-tblgen mlir-tblgen clang-tblgen) do (
   )
 )
 
+REM Nothing below reads the CMake build tree: drop it now. On kappa an
+REM X86;AArch64 build tree plus rattler-build's packaging of the ~5 GB
+REM install took C: from 25 GB to 4.6 GB free (docs/10 2026-12-06, E6);
+REM other sessions share that disk.
+rmdir /s /q build
+
 REM Strip installed binaries and plugin DLLs -- mirrors the unix build.sh
 REM strip pass (llvm-strip --strip-all/--strip-unneeded). Unverified on
 REM Windows; llvm-strip.exe existence/behavior not yet confirmed there.

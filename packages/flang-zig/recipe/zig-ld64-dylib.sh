@@ -42,10 +42,13 @@ for a in "$@"; do
 done
 # zig's compiler_rt, which zig's own link adds and libSystem does not cover
 # (___divsc3/___divdc3 from libomp's complex atomics): built once per target
-# from the same zig's lib/compiler_rt.zig, linked last.
+# from the same zig's lib/compiler_rt.zig, linked last. -fstrip: without it
+# ld64.lld writes debug-map stabs naming this build-time archive into the
+# dylib (E3 try 9, 2026-12-06).
 : "${ZIG:?ZIG (the upstream zig) unset}"
 crt="${ZIG_SHIM_DIR:-${TMPDIR:-/tmp}}/libcompiler_rt-${ZIG_SHIM_TARGET}.a"
 if [[ ! -f "$crt" ]]; then
-  "$ZIG" build-lib -target "$ZIG_SHIM_TARGET" -mcpu=baseline -O ReleaseFast -fPIC     "$(dirname "$ZIG")/lib/compiler_rt.zig" --name compiler_rt -femit-bin="$crt"
+  "$ZIG" build-lib -target "$ZIG_SHIM_TARGET" -mcpu=baseline -O ReleaseFast -fPIC -fstrip \
+    "$(dirname "$ZIG")/lib/compiler_rt.zig" --name compiler_rt -femit-bin="$crt"
 fi
 exec "$ZIG_LD64_LLD" "${out[@]}" "${inputs[@]}" "$crt" -lSystem

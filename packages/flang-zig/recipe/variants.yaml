@@ -1,8 +1,16 @@
 # Variant configuration for stage 2. See packages/llvm-zig/recipe/variants.yaml
 # for why zig_compiler / c_stdlib have to be spelled out.
+# Where zig comes from (docs/19 §6a; user decision P38, 2026-12-06):
+# "upstream" = the ziglang.org 0.17.1 archive pinned in recipe.yaml's
+# source list (the release build); "conda" = conda-forge's compiler('zig')
+# (the once-per-wave check: --variant zig_source=conda).
+zig_source:
+  - upstream
 zig_compiler:
   - zig
-# Exact zig VERSION pin (0.17.0, not 0.17.*): a zig minor bump swaps the
+# Exact zig VERSION pin (0.17.1, not 0.17.*; 0.17.0 until the upstream-zig
+# switch, which moved the conda check to the upstream path's version and
+# libs-zig-pixi's, 2026-12-06): a zig minor bump swaps the
 # bundled clang, libc++ and MinGW CRT under the whole toolchain and must be a
 # deliberate, chain-wide rebuild. The feedstock BUILD number is deliberately
 # NOT pinned — feedstock rebuilds changed the implicit glibc baseline once
@@ -10,7 +18,7 @@ zig_compiler:
 # and our defense is the explicit glibc floor in build.sh plus the build-time
 # ceiling check, not a stale build pin that would also freeze fixes.
 zig_compiler_version:
-  - "0.17.0"
+  - "0.17.1"
 
 # NOTE the shape: `then:` must be a LIST, not a scalar. Writing
 #   - if: linux

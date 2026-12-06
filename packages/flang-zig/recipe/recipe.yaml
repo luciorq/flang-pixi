@@ -23,17 +23,51 @@ context:
   # lld-zig from another release (r-zig-pixi request 2026-10-07: a 0.17-built
   # lld-zig 6 must not join a 0.16-built flang-zig 6). Bump with every
   # release that rebuilds lld-zig (23.1.5 release: lld 0 / flang 0; the
-  # flang-only fold-fix release 2026-12-04: lld 0 / flang 1; next: lld 1 /
-  # flang 2).
-  lld_build: "0"
+  # flang-only fold-fix release 2026-12-04: lld 0 / flang 1; the upstream-zig
+  # release: lld 1 / flang 2).
+  lld_build: "1"
 
 package:
   name: flang-zig
   version: ${{ version }}
 
 source:
-  url: https://github.com/llvm/llvm-project/archive/refs/tags/llvmorg-${{ version }}.tar.gz
-  sha256: 70642a7e44e63c0ceff6624e5fd077b87766e4ed0bcd4a3ea8e3ffa3827ba538
+  - url: https://github.com/llvm/llvm-project/archive/refs/tags/llvmorg-${{ version }}.tar.gz
+    sha256: 70642a7e44e63c0ceff6624e5fd077b87766e4ed0bcd4a3ea8e3ffa3827ba538
+  # Upstream zig 0.17.1 for the BUILD platform (zig_source == "upstream",
+  # docs/19 §6a.1; user decision P38, 2026-12-06): the ziglang.org archive,
+  # which rattler-build unpacks (a PyPI .whl it would not, E1). Cross builds
+  # use the build platform's zig.
+  - if: zig_source == "upstream" and build_platform == "linux-64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+      sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+      target_directory: zig-upstream
+  - if: zig_source == "upstream" and build_platform == "linux-aarch64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz
+      sha256: a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
+      target_directory: zig-upstream
+  - if: zig_source == "upstream" and build_platform == "osx-arm64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz
+      sha256: 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d
+      target_directory: zig-upstream
+  - if: zig_source == "upstream" and build_platform == "osx-64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-x86_64-macos-0.17.1.tar.xz
+      sha256: 9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7
+      target_directory: zig-upstream
+  - if: zig_source == "upstream" and build_platform == "win-64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip
+      sha256: b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e
+      target_directory: zig-upstream
+  - if: zig_source == "upstream" and build_platform == "win-arm64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip
+      sha256: 4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15
+      target_directory: zig-upstream
 
 build:
   # 1: rebuilt against the X86;AArch64 llvm-zig (2026-08-27). The build-string
@@ -107,10 +141,14 @@ build:
   #    the build number.
   # NEXT: 2 — the upstream-zig switch (docs/19 §6); `next_release` in
   #    scripts/build-alignment.json.
-  number: 1
+  # 2: the upstream-zig switch (zig 0.17.1 from ziglang.org, docs/19 §6a;
+  #    `next_release` in scripts/build-alignment.json). Local dev builds
+  #    carry this number before the release.
+  number: 2
   string: zig_${{ hash }}_${{ build_number }}
   script:
     env:
+      ZIG_SOURCE: ${{ zig_source }}
       FLANG_PARALLEL_COMPILE_JOBS: ${{ flang_parallel_compile_jobs }}
     file: build
 
@@ -120,17 +158,17 @@ requirements:
     # instruction" on the build host; zig is natively a cross-compiler, so
     # use the proven zig_win-64 — build scripts pass
     # --target=aarch64-windows-gnu explicitly.
-    - if: target_platform == "win-arm64"
+    - if: zig_source == "conda" and target_platform == "win-arm64"
       then:
         - zig_win-64 0.17.*
     # linux-aarch64 cross from linux-64: same hosted-cross story as
     # win-arm64 — use the build platform's proven zig; the build scripts'
     # glibc-floor block keys off target_platform and passes
     # --target=aarch64-linux-gnu.<floor> explicitly.
-    - if: target_platform == "linux-aarch64" and build_platform == "linux-64"
+    - if: zig_source == "conda" and target_platform == "linux-aarch64" and build_platform == "linux-64"
       then:
-        - zig_linux-64 0.17.0.*
-    - if: target_platform != "win-arm64" and (target_platform != "linux-aarch64" or build_platform == "linux-aarch64")
+        - zig_linux-64 0.17.1.*
+    - if: zig_source == "conda" and target_platform != "win-arm64" and (target_platform != "linux-aarch64" or build_platform == "linux-aarch64")
       then:
         - ${{ compiler('zig') }}
     - ${{ stdlib('c') }}

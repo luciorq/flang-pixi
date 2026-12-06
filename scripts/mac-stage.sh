@@ -33,6 +33,10 @@ lulu_guard "pixi=$(command -v pixi)" "repo=$repo/x" "PIXI_CACHE_DIR=$PIXI_CACHE_
   "RATTLER_CACHE_DIR=$RATTLER_CACHE_DIR/x" "TMPDIR=$TMPDIR/x" "RB_OUT=$RB_OUT/x"
 
 L="$HOME/rz/heavy.lock"
+# Give other projects' queued waiters (r-zig polls every 5 min) a turn between
+# stages of one chain: without a gap, the next stage re-took the lock in the
+# same second it was released (E6, 2026-12-06).
+sleep "${FLANG_PIXI_LOCK_GAP:-360}"
 until mkdir "$L" 2>/dev/null; do sleep 30; done
 echo "flang-pixi $(basename "$R") ($*) $(date -u +%FT%TZ); scratch $R; nice 19" > "$L/owner.txt"
 trap 'rm -rf "$L"; echo "== lock released $(date -u +%FT%TZ)"' EXIT

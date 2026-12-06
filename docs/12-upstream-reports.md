@@ -6,6 +6,13 @@ to paste into an issue tracker. File them from a machine with GitHub access
 (kappa is DNS-blocked for github.com). Where a workaround exists in this
 repo, the draft links the mechanism so upstream can reproduce and compare.
 
+**Zig sections (3, 6, 7, 8): facts and a reproduction only, never text to
+paste.** A person writes any report for Zig's tracker; no session drafts
+one. This is a cross-repository rule (r-zig-pixi's just-works record,
+finding F57, 2026-12-06). It rests on Zig's code of conduct, which r-zig's
+fork session read as barring LLM-written issues, comments and patches; not
+checked here. Reports to LLVM, pixi and conda-forge are not affected.
+
 ---
 
 ## 1. pixi: `pixi publish` panics on any cross-platform publish
@@ -66,6 +73,8 @@ repo, the draft links the mechanism so upstream can reproduce and compare.
 ---
 
 ## 3. zig: aarch64-windows-gnu CRT lacks `wcstold`
+
+*Zig item: facts and reproduction for a person to use; do not paste (see the note at the top).*
 
 **Repo:** `ziglang/zig`
 **Title:** `aarch64-windows-gnu: linking fails with undefined symbol wcstold (present for x86_64-windows-gnu)`
@@ -159,6 +168,8 @@ repo, the draft links the mechanism so upstream can reproduce and compare.
 
 ## 6. zig: bundled mingw-w64 `libarm64/libkernel32.a` lists `__C_specific_handler`, which arm64 kernel32.dll does not export
 
+*Zig item: facts and reproduction for a person to use; do not paste (see the note at the top).*
+
 **Repo:** `ziglang/zig` (`lib/libc/mingw`, the bundled mingw-w64 import
 libraries); upstream mingw-w64 already restricts the entry
 (`lib-common/kernel32.def.in`: `F_X64(__C_specific_handler)` /
@@ -189,6 +200,8 @@ UCRT does export `__intrinsic_setjmpex`, so that report was wrong and has
 been withdrawn — docs/10 2026-09-19.)
 
 ## 7. zig (windows-gnu): `zig cc -shared` without a .def auto-exports mingw CRT symbols (`atexit`), so an exe linking the import library fails with `duplicate symbol: atexit`
+
+*Zig item: facts and reproduction for a person to use; do not paste (see the note at the top).*
 
 *Draft received from r-zig-pixi 2026-10-07 (they build every R package DLL
 with `zig cc -shared` on win-64); re-run here the same day. **Not filed**
@@ -256,6 +269,8 @@ DLLs are built with `zig cc -shared` and carry the same stray exports, but
 llvm-zig is never published and nothing links their import libraries.
 
 ## 8. zig (macOS): the self-hosted Mach-O linker exports `___dso_handle` (and `__mh_dylib_header`) from every dylib
+
+*Zig item: facts and reproduction for a person to use; do not paste (see the note at the top).*
 
 *Found 2026-12-06 by flang-pixi's E3 (flang-rt-zig osx-arm64 with upstream
 zig 0.17.1; docs/10 2026-12-06). **Not filed** (standing rule; the user

@@ -299,6 +299,84 @@ removed are `___dso_handle` and `__mh_dylib_header`), minos 11.0, libSystem
 only. Only libomp passes `-fuse-ld=lld`; every other dylib link is
 unchanged.
 
+**E3 passed (omicron, 2026-12-06, try 10, ~5 min):** flang-rt-zig +
+llvm-openmp 23.1.5 osx-arm64 built with upstream zig 0.17.1 from
+`~/rz/flang-e3` via `scripts/mac-stage.sh` (no LuLu alert), against
+flang-zig `_1` from universe and the b1 llvm-zig `zig_318c1d0_0`.
+`zig_305a1c2_2` is a throwaway and was never pushed. All recipe tests pass. Load-dep
+allowlist OK (679 Mach-O files, libSystem only, minos ≤ 11.0); the runtime
+tripwire passes (static-only, symbols hidden); the libomp tripwire passes (1,649
+exports, no `___dso_handle`, no C++ runtime exports); stdlib floor 11.0.
+Try 9 had passed too, but its libomp carried debug-map stabs naming the
+build-time compiler_rt archive. `zig-ld64-dylib.sh` now builds compiler_rt
+with `-fstrip`, and try 10 has none. The remaining work-dir strings are
+`__FILE__` paths from runtime assertions, which every build has (the
+published ones name their own work dir). No `__ubsan_*` anywhere. The
+macOS triple rewrite of flang-rt-zig's build.sh still runs; the shim's own
+darwin rewrite makes it redundant, but it is left in place until the
+release builds pass (docs/19 §6a.5).
+
+**Shim design sent to the sister sessions (2026-12-06, user request):** to the
+just-works lane for the P41 relay (recorded there as F49), to r-zig-pixi-ed
+and to libs-zig-pixi.
+r-zig confirmed that none of its build 16 trees (wave A PR #62, waves B, C
+and T9, uncommitted work included) reads our `zig-toolchain.txt`, so its
+format may change. They noted: the `zig_source` variant, the macOS floor
+11.0, the unchanged release numbers, that a clean-env `flang -shared` works
+only from flang-rt-zig 2, and the `___dso_handle` export on upstream-zig
+dylibs, which they check for R's dylibs in wave C.
+
+**E6, win-64 llvm-zig with upstream zig: passed (kappa, 2026-12-06, 3 h 15
+min at BelowNormal, CPU_COUNT=8).** `llvm-zig-23.1.5-zig_3562d37_1` (1.19 GB,
+X86;AArch64, local only, never pushed; `next_release` llvm-zig 1).
+- Load-dep allowlist OK: 144 PE files import only OS DLLs and UCRT
+  api-sets, so no libwinpthread, VCRUNTIME or libc++ DLL.
+- All recipe tests pass; stdlib floor OK.
+
+The feedstock's mingw-w64 CRT patches (docs/16 D8, docs/19 §6a.6 risk 1)
+were not needed for LLVM's C++ either. Disk: C: fell to 4.6 GB free while
+rattler-build packaged the ~5 GB install next to the CMake build tree,
+below the 15 GB r-zig asked to keep. Fixed by hand (deleted my build tree
+and unpacked source; back to 31.6 GB), and llvm-zig's build.bat now drops
+`build\` right after `cmake --install` (nothing later reads it).
+
+**E6 full chains started (2026-12-06, on r-zig-pixi's go for all three
+hosts):**
+- **kappa:** win-64 lld-zig → flang-zig → flang-rt-zig on the llvm-zig 1
+  above (`C:\Users\admin\fp4`, WMI, idle priority, `rz-b15-heavy.lock`;
+  the watcher alerts below 16 GB free). win-arm64 cross follows.
+- **omega:** `~/flang-pixi-scratch/e6`, nice 19, CPU_COUNT=32 (r-zig pins
+  its wave C to cores 80-103), private caches. Order: llvm, lld, flang,
+  flang-rt for linux-64, then the same for the linux-aarch64 cross.
+- **omicron:** `~/rz/flang-e6` through `scripts/mac-stage.sh`. Each stage
+  takes `~/rz/heavy.lock` and releases it, so r-zig's wave C and its
+  bind-check shard can run between stages. Order: osx-arm64 ×4, then
+  osx-64 ×4 under Rosetta. E3's source and package caches were moved in,
+  and `~/rz/flang-e3` is gone; its logs are in gamma
+  `temp/flang-pixi-e3-omicron-logs`.
+
+**E6 omega try 1 failed (llvm-zig linux-64, 10 min in):** upstream zig
+rejects `--exclude-libs` ("unsupported linker arg"). MLIR adds it on Linux
+to `libmlir_apfloat_wrappers`, `mlir_async_runtime`, MLIR-C and
+mlir-runner. conda's zig dropped it silently: llvm-zig 0's
+`libmlir_apfloat_wrappers.so` exports 2,336 symbols (2,276 LLVM), and
+`libmlir_async_runtime.so` exports 2,379 (2,315 LLVM). **Decision:** the
+unix shims (all four recipes) drop it in the three spellings CMake emits:
+`-Wl,--exclude-libs,X`, `-Wl,-exclude-libs,X` and `-Xlinker
+--exclude-libs -Xlinker X`. That matches the published behaviour; hiding
+these symbols would be a separate change. Tested on a fake zig, then
+omega restarted. Only Linux is affected, so the macOS and Windows chains
+already running keep going. r-zig was told, for its shims.
+
+**omicron, llvm-zig osx-arm64 passed** (`zig_8dd7457_1`, 26 min, all
+tests, stdlib floor 11.0). The chain re-took `~/rz/heavy.lock` in the same
+second it released it, so r-zig never got a turn.
+**Decision:** `mac-stage.sh` now sleeps 360 s (`FLANG_PIXI_LOCK_GAP`; r-zig asked for 6 min because its agents poll every 5 min)
+before queuing. Lesson from updating it on omicron: never overwrite a
+script a running bash is executing. bash reads it by offset, so install
+the new version under a new name and `mv` it into place; the running
+copy keeps the old inode.
+
 ## 2026-12-04 — flang-zig 23.1.5 build 1 (macOS fold fix) on all six subdirs — PUBLISHED
 
 **User decisions (2026-12-04), on the open items of the 2026-12-03 entry:**

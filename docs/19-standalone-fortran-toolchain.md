@@ -426,7 +426,9 @@ Stays:
   then (B) if (A) fails; recipe tests incl. OpenMP; compare with the
   published flang-rt-zig `_1`: allowlist, floors, static libc++ (no
   `ZIG_LIB_DIR` mirror), object-code diff of a few runtime objects.
-- **E3 — in progress** (omicron runs go in `~/rz/flang-<run>/` via
+- **E3 — DONE 2026-12-06, passed** (docs/10): needed the `zig-ld64-dylib.sh`
+  libomp link (zig exports `___dso_handle`, docs/12 §8) and LuLu-safe paths.
+  Was in progress (omicron runs go in `~/rz/flang-<run>/` via
   `scripts/mac-stage.sh`, LuLu; docs/07). Was: **the same on osx-arm64** (omicron, under its heavy lock): drops
   the triple rewrite; `minos 11.0`; weak-bind tripwire.
 - **E4 — DONE 2026-12-06, passed** (docs/10 2026-12-06): option B as

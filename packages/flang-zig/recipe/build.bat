@@ -142,6 +142,11 @@ if not exist "%LIBRARY_BIN%\flang.exe" (
   exit /b 1
 )
 
+REM Nothing below reads the CMake build tree: drop it before rattler-build
+REM packages. With it in place, C: on kappa fell from 25 GB to 7 GB free
+REM during flang-zig's packaging and tests (docs/10 2026-12-06, E6).
+rmdir /s /q build
+
 REM Deduplicate flang-new.exe / flang-<major>.exe -- mirrors the unix
 REM build.sh dedup (same binary installed twice under different names).
 REM Unverified on Windows: fc /b for byte comparison, hardlink via mklink

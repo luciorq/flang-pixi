@@ -66,7 +66,9 @@ switches to this release.
    trim) instead of reading a cut list.
 3. **Next release** at the `next_release` numbers (lld-zig 1, flang-zig 2,
    flang-rt-zig 2, llvm-openmp 2, llvm-zig 1; bump flang-zig's
-   `lld_build`). Candidate content: the upstream-zig switch (docs/19 §6);
+   `lld_build`) in wave 17 of the unified plan (2026-12-06 entry). **Built
+   with upstream zig (user decision P38, 2026-12-06)** after the docs/19 §6
+   refresh for 0.17;
    follow conda-forge's libomp majors (docs/18 §5.4).
 4. **macOS host folding bug** (2026-12-03 entry): fixed and published as
    flang-zig build 1 on all six subdirs (2026-12-04 entry). r-zig-pixi
@@ -83,6 +85,219 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-06 — Unified plan across r-zig-pixi, libs-zig-pixi and flang-pixi (decisions for flang)
+
+The user approved a unified plan for the three repositories on 2026-12-06
+("Perfect, go for it with recommended! Make sure everyone is aligned!"),
+in the r-zig just-works session, which relayed it here. Record: r-zig-pixi
+`.github/devdocs/feat-just-works/PLAN.md`, section "Unified plan across
+the repositories (approved 2026-12-06)", decision rows P25–P42. What binds
+flang-pixi:
+
+- **P25 (2026-12-05):** leave conda-forge in three cuts — (1) libraries,
+  (2) shell tools, (3) compilers (zig from upstream, flang from here).
+  flang's packages already have no conda-forge run dependency (only the
+  `__glibc` / `__osx` virtual packages). Whether cut 3 also covers build
+  time (cmake, ninja, python, the linux sysroot via `stdlib('c')`;
+  docs/18 §6.3) is not settled.
+- **P28 + P38:** development on upstream zig; conda-forge zig checked once
+  per wave. **flang's next release (`next_release`: lld-zig 1, flang-zig 2,
+  flang-rt-zig 2, llvm-openmp 2, llvm-zig 1) is built with upstream zig**
+  (docs/19 §6, refreshed for 0.17 first). Answers RESTART item 3 / docs/10
+  Next actions 3. Both zigs must keep working until cut 3.
+- **P29 + P39:** rattler-build only at publish, a Zig packer in
+  development — **not for flang-pixi for now** (r-zig first, libs later).
+- **P40:** wave 17 ("one R, no conda-forge library") contains this
+  repository's next release: built on omega (linux), omicron (macOS) and
+  kappa (Windows) in windows agreed with the other sessions; each subdir
+  goes to the local universe channel on delta as its recipe tests pass;
+  r-zig moves its pins to flang-zig / flang-rt-zig `*_2`, llvm-openmp
+  `zig_*_2`, lld-zig `*_1`.
+- **P41:** decisions that bind more than one repository go to the r-zig
+  just-works session, which records and relays them.
+- **P42:** cut 2 (shell tools) is wave 18; nothing for flang.
+
+Still open with the user (flang's own) — **(the first item withdrawn
+2026-12-06: llvm-zig has built `X86;AArch64` on every subdir since
+2026-08-27 (variants.yaml; b1's win-64 log), and the published linux-64
+flang `_1` emits aarch64 objects (`flang -fc1 -triple
+aarch64-unknown-linux-gnu` → ELF ARM aarch64), so there is nothing to
+measure; the premise came from build.sh's `Native` fallback, which the
+variant always overrides)**: the measurement of a linux-64
+llvm-zig with `LLVM_TARGETS_TO_BUILD="X86;AArch64"` plus one flang-zig
+(throwaway, ~2 h on omega) before the long build, for cross-building
+linux-aarch64 packages from linux-64 (r-zig P14, wave 18); O2 (osx-arm64
+parity vs CRAN's flang 23, after the release); O3 (replace the never-run
+`build.yml` with the local channel + `test.yml`).
+
+Order of work: docs/19 §6 refresh for zig 0.17 → the measurement menu →
+`next_release`.
+
+**Working mode (user, 2026-12-06, relayed as P43):** "Iterate locally,
+propose stacked PR, do not stop waiting for if in doubt, create different
+work trees or branches if needed for exploring different venues and ideas.
+Take notes of every decision and why it works or not. … Do not wait on CI,
+itrate locally until satisfied with the results." Local builds and recipe
+tests are the loop; alternatives go to worktrees; every result is noted
+here. Commits, pushes, PRs and publishes stay the user's.
+
+**docs/19 §6a written (2026-12-06):** the upstream-zig plan for 0.17.1 —
+zig source and pins, what replaces each conda activation variable, three
+shim options (CMake compiler arguments / our own shims / libs'
+zig-toolchain, try in that order), both zigs via a `zig_source` variant,
+what is dropped and kept, risks (Windows CRT patches first), experiments
+E1–E6. **E1 done:** rattler-build does not unpack a `.whl` source (nor with
+`file_name: *.zip`); it unpacks the ziglang.org `.tar.xz` (top dir
+stripped, `zig version` 0.17.1). The archive's `zig` is byte-identical to
+r-zig's PyPI wheel; `lib/` differs by one FreeBSD header the wheel lacks.
+So the recipes take the ziglang.org archives.
+
+**E2 passed (2026-12-06, omega at nice 19, branch `feat/upstream-zig`):**
+flang-rt-zig 23.1.5 linux-64 built with upstream zig 0.17.1 (ziglang.org
+archive as a second `source:` entry, `zig_source: upstream` variant, sh shims
+per docs/19 §6a.3 B, no conda zig in the build env, no `ZIG_LIB_DIR`
+mirror). Both outputs (flang-rt-zig, llvm-openmp; `zig_89e26e6_1`,
+throwaway) pass every recipe test incl. OpenMP; load-dep allowlist OK (124
+ELF files, glibc + loader only, so libc++ is static without the mirror);
+glibc ceiling 2.17; stdlib floor OK. Against the published
+`zig_4a37d76_1`: identical file list (the only extra files are the new DLL
+test sources); the compiler-rt builtins archive has the same 173 objects,
+each ~100 bytes smaller (uniform: the compiler's producer string, docs/19
+§6; disassembly not diffed). One non-fatal CMake warning: compiler-rt's
+`<cc> --target=x86_64-linux-gnu.2.17 -print-target-triple` fails on
+upstream zig ("version '.2.17' in target triple … is invalid"), so it uses
+the triple as given — no layout change (the file lists match). Log:
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-e2-flang-rt-linux64.log.gz`.
+
+**Windows shim (2026-12-06, branch `feat/upstream-zig`):** docs/19 §6a.3
+option B as a Zig program, `zig-shim.zig` (one per recipe dir). build.bat
+compiles it with the upstream zig (`zig build-exe -O ReleaseSafe`) and
+copies it as `zig-{cc,c++,ar,ranlib,rc}.exe` next to `zig.exe`; the tool is
+the shim's own name after `zig-`. cc/c++ get `-mcpu=baseline` and `-target
+%ZIG_SHIM_TARGET%` unless given; the exit code passes through. Why a Zig
+program and not (A) compiler-with-arguments: build.bat, extract-zig-crt.ps1
+and CMake all take one executable path in `ZIG_CC`, and a `.cmd` is not an
+executable to CMake or `cmd /c "..."` quoting. Written against zig 0.17.1's
+std (`std.process.Init`, `std.process.spawn`), cross-built from gamma for
+x86_64-windows-gnu and unit-tested natively on linux with a stub zig.
+
+**Unix shim, second form (2026-12-06):** the sh shim became a bash shim
+that also rewrites a conda-form macOS target (`*-apple-darwin*`, which
+CMAKE_*_COMPILER_TARGET carries for compiler-rt) into `$ZIG_SHIM_TARGET`
+(`aarch64-macos.<floor>-none`), the generalization of flang-rt-zig's
+macOS rewrite wrapper (docs/16 D4). llvm-zig, lld-zig and flang-zig pass the
+conda triple straight to the compiler on macOS, and plain zig would target
+the build host's macOS (D2); the shim keeps the floor for all four. The
+same block was ported to llvm-zig, lld-zig and flang-zig (build.sh,
+build.bat, recipe.yaml source list and `zig_source == "conda"` deps,
+variants.yaml), with build numbers at `next_release` (llvm 1, lld 1, flang
+2, flang-rt 2). Unit-tested with a stub zig; not yet built.
+
+**Launching on kappa without schtasks (2026-12-06):** `Start-Process` from
+an ssh session dies when ssh exits (OpenSSH closes the session's job
+object; E4's first launch stopped after one log line). WMI
+`Win32_Process.Create` (parent WmiPrvSE) survives, with
+`PriorityClass=16384` (BelowNormal).
+
+**E3 try 1 (2026-12-06, omicron):** failed in 2 min fetching the LLVM
+tarball from GitHub (3 retries), a transient network error; curl fetched
+it at ~1.5 MB/s right after. Requeued on `~/rz/heavy.lock`.
+
+**E3 tries 1–6: the real cause was LuLu, not the network** (found 2026-12-06
+after the user pointed at it). omicron's LuLu allows network only to
+binaries under `~/.pixi/*` and `~/rz/*` (per executable path; /usr/bin
+tools pass), and `~/fp-e3/repo/.pixi/.../rattler-build` was outside both, so
+every download and solve failed (DNS errors, resets, "Request failed")
+while curl worked, and each try raised an alert on the user's screen. **User
+decision:** flang's omicron work runs under `~/rz/flang-<run>/` (r-zig's
+Allow rule), with the repo, its `.pixi`, the caches, TMPDIR and RB_OUT inside,
+and no network retry loops there. The notes below on IPv6 and the cache seed
+stay true, but are secondary.
+
+**E3 tries 2 and 3: omicron also has no working IPv6** (`curl -6` fails, `curl
+-4` works). curl falls back to IPv4; rattler-build 0.80's HTTP client does
+not, so every rattler-build download on omicron fails ("Request failed
+after 3 retries"; GitHub on try 2, ziglang.org on try 3), while pixi's
+solves worked. Host settings left alone. Workaround: seed rattler-build's
+`src_cache` from another host. The cache key depends only on URL + sha256
+(kappa's LLVM key `3d45d3f9e58c754c` was a hit on omicron); copy
+`<key>_<file>` plus `.metadata/<key>.json` with `lock_file` rewritten and
+`extracted_path: null`. The macOS zig archive was fetched for the seed by a
+throwaway recipe on gamma (key `af1aa58f647aa836`).
+Caveat found on try 7: with `extracted_path: null` rattler-build copied the
+zig archive into `zig-upstream/` without unpacking it, so build.sh found no
+`zig-upstream/zig`. A seed needs the `<key>_extracted/` dir too; inside
+`~/rz` it is not needed at all (try 8 fetched normally, via
+`scripts/mac-stage.sh`).
+
+**E4 try 1 (kappa): `libomp.rc` failed, `windres` not found.** conda's zig
+activation on Windows also exports `ZIG_RC_CMAKE` (the forward-slash path
+build.bat hands to `-DCMAKE_RC_COMPILER`); without it CMake falls back to
+`windres`. The upstream block now sets `ZIG_RC_CMAKE` to the `zig-rc.exe`
+shim in all four build.bat files. An audit of every `%ZIG_*%` /
+`$env:ZIG_*` the Windows scripts read found no other activation-only
+variable.
+
+**Compatibility with r-zig-pixi and libs-zig-pixi (checked 2026-12-06,
+user request):** rzig (`zigbuild/tools/rzig/compiler.zig`, `floors.zig`)
+and libs' `zig-toolchain` (`toolchain/src/flags.zig`, `target.zig`) both
+pass `-mcpu=baseline -fno-sanitize=undefined` and the same targets (glibc
+2.17; `<arch>-windows-gnu`; macOS floor 13.0 in rzig). Our shims had no
+`-fno-sanitize=undefined`, so both shims now add it first (a later
+`-fsanitize=` still wins). It changes nothing in an optimized CMake build;
+it guards against `__ubsan_*` references in archives r-zig and libs link.
+Our macOS floor 11.0 is below rzig's 13.0, so our archives link into its
+builds. The zig is the same 0.17.1 release (r-zig: PyPI wheel, same bytes,
+docs/19 §6a.1). The conda path (`zig_source=conda`, the once-per-wave
+check) moved from 0.17.0 to conda-forge 0.17.1, the version libs-zig-pixi
+releases with, so the check and the release use one zig version. The shims
+exist only at build time in `$SRC_DIR`; no package ships one, so nothing
+changes for consumers.
+
+**E4 try 2 (kappa, 2026-12-06): the build passes under upstream zig; one test
+fails.** hello, modules and the three OpenMP tests compile and run. The new
+Fortran DLL test fails with `lld: error: unable to find library -lgcc_s`.
+This is a gap in the dllcrt2 fix (main 9182549), not an upstream-zig
+effect. Fixed on `feat/upstream-zig`: extract-zig-crt.ps1 adds an empty
+`libgcc_s.a`, and a recipe test checks it ships.
+
+**E4 passed (kappa, 2026-12-06, try 3):** flang-rt-zig + llvm-openmp
+23.1.5 win-64 built with upstream zig 0.17.1 (the ziglang.org zip,
+`zig-shim.zig` built at build time and copied once per tool,
+`ZIG_RC_CMAKE` set, empty `libgcc_s.a`), against the llvm-zig `zig_fa525d2_0`
+that b1 used, repacked from kappa's rattler cache, and flang-zig `_1` from
+universe. `zig_2c0d875_2` throwaway, never pushed. Every recipe test
+passes: hello, modules, the three OpenMP tests, and the Fortran DLL test
+(`flang -shared` + import library + `dll_main.exe` → "DLL call ok"). Stdlib
+floor OK. Checks on the outputs (gamma
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-e4/`):
+- no `__ubsan_*` reference in any file;
+- the only `zig-upstream` strings are debug-info source paths in the
+  harvested MinGW CRT objects, the same kind the published `_1` carries
+  for conda's `Library\lib\zig` (the CRT is zig's, compiled on demand);
+- no shim path anywhere outside `info/recipe`.
+So D8 risk 1 (the feedstock's mingw-w64 patches, docs/19 §6a.6) did not
+bite flang-rt; llvm-zig and flang-zig (C++-heavy, larger CRT surface) are
+still to be built upstream on Windows.
+
+**E3 try 8 (omicron, 2026-12-06): the build passes; the libomp tripwire
+fails** with `libomp.dylib exports ___dso_handle (docs/16 §3d)`. Cause:
+conda's zig honours `-fuse-ld=lld` on Mach-O (D7 patch), and our libomp
+link relies on that. Upstream zig ignores the flag, and its own Mach-O
+linker makes `___dso_handle` global (docs/12 §8: `N_EXT` without
+`N_PEXT`). No zig flag hides it (`-unexported_symbol` is rejected,
+`-exported_symbols_list` is ignored). **Decision:** emulate D7 in the shim.
+A macOS dylib link that carries `-fuse-ld=lld` goes to
+`zig-ld64-dylib.sh` (a recipe file, like `zig-shim.zig`), which translates
+the driver line into an `ld64.lld` call (lld-zig is already in the build
+env through flang-zig) and adds zig's compiler_rt, built once from the
+same zig's `lib/compiler_rt.zig`: libSystem lacks `___divsc3` and
+`___divdc3`, which libomp's complex atomics use. Checked by relinking E3's
+own libomp objects: 1,649 exports (the conda build's count; the only two
+removed are `___dso_handle` and `__mh_dylib_header`), minos 11.0, libSystem
+only. Only libomp passes `-fuse-ld=lld`; every other dylib link is
+unchanged.
 
 ## 2026-12-04 — flang-zig 23.1.5 build 1 (macOS fold fix) on all six subdirs — PUBLISHED
 
@@ -177,6 +392,10 @@ universe): `dllcrt2.obj` from a `zig cc --target=x86_64-windows-gnu -shared
 -v` link, copied in as `dllcrt2.o` → `flang -shared` links, and a Fortran
 exe linked against the DLL's import library calls into it correctly. The
 `-lgcc_s` on the same link line needs no stub (lld links without it).
+**[Wrong, corrected 2026-12-06 by E4:** that kappa env still had a `libgcc_s.a`
+on the search path; in a clean env the `-shared` link fails with `unable
+to find library -lgcc_s`. flang-rt-zig 2 ships an empty `libgcc_s.a` (the
+helpers come from `libgcc.a`, zig's compiler_rt, next on the line).**]**
 Exe links unchanged. Fix belongs in flang-rt-zig's next build (harvest
 `dllcrt2.obj` from a second, `-shared` zig link; same for win-arm64). Done in the recipe
 2026-12-05 (Next actions 4a).

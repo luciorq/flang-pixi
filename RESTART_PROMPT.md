@@ -247,8 +247,13 @@ never commit.
    23.1.5 flang-zig `_0` goes when r-zig-pixi says no published build
    pins it.
 3. **Next release** at `next_release` (lld 1 / flang 2 / flang-rt 2 /
-   llvm-openmp 2, llvm-zig 1; bump flang-zig's `lld_build`). Candidate: the
-   upstream-zig switch (docs/19 §6): sha-pinned tarball per build host, own
+   llvm-openmp 2, llvm-zig 1; bump flang-zig's `lld_build`), wave 17 of the
+   unified plan (docs/10 2026-12-06; r-zig-pixi just-works PLAN.md P25–P42).
+   **Decided (P38, 2026-12-06): built with upstream zig** — refresh docs/19
+   §6 for 0.17 first, then the X86;AArch64 measurement menu, then build.
+   Local builds go to the delta channel per subdir (memory:
+   local-universe-channel). No Zig packer for flang (P39). The switch
+   (docs/19 §6): sha-pinned tarball per build host, own
    cc/c++/ar/ranlib/rc shims (`-mcpu=baseline` is already explicit),
    explicit `ZIG_GLOBAL_CACHE_DIR`, drop `compiler('zig')` and the
    `zig_compiler*` variant keys, drop the mirror and the macOS

@@ -254,3 +254,47 @@ own symbols, docs/19 §5).
 ship executables only, flang-rt-zig ships archives. llvm-zig's MLIR runner
 DLLs are built with `zig cc -shared` and carry the same stray exports, but
 llvm-zig is never published and nothing links their import libraries.
+
+## 8. zig (macOS): the self-hosted Mach-O linker exports `___dso_handle` (and `__mh_dylib_header`) from every dylib
+
+*Found 2026-12-06 by flang-pixi's E3 (flang-rt-zig osx-arm64 with upstream
+zig 0.17.1; docs/10 2026-12-06). **Not filed** (standing rule; the user
+decides).*
+
+**Cause, from the 0.17.1 source:** `src/link/MachO/InternalObject.zig`
+creates the synthetic `___dso_handle` with `.type = macho.N_SECT |
+macho.N_EXT` and no `N_PEXT`, so it is a global and lands in the dylib's
+export trie; `__mh_dylib_header` is created the same way. Apple's ld64 and
+LLVM's ld64.lld keep both private.
+
+**Effect (docs/16 §3d):** Apple's `ld` linking an archive whose static
+initializer references `___dso_handle` together with such a dylib binds the
+initializer to the dylib's export and fails with `fixup error
+(kind=arm64_adrp_lo12) … target '___dso_handle'`. That is `flang -fopenmp`
+with `libflang_rt.runtime.a` and our `-lomp`, and R's `SHLIB_FCLD=$(FC)` on
+macOS.
+
+**Repro** (omicron, zig 0.17.1 from ziglang.org):
+
+```
+printf 'struct S{S();~S();};S::S(){}S::~S(){}static S s;extern "C" int f(void){return 1;}\n' > a.cpp
+zig c++ -target aarch64-macos.11.0-none -shared -o a.dylib a.cpp
+nm -gU a.dylib | grep dso_handle        # T ___dso_handle
+```
+
+No flag avoids it: `-fuse-ld=lld` is ignored ("argument unused"),
+`-Wl,-unexported_symbol,___dso_handle` is rejected ("unsupported linker
+arg"), and `-Wl,-exported_symbols_list` is silently ignored. conda-forge's
+zig avoids it only through its D7 patch (`-fuse-ld=lld` honoured on Mach-O;
+docs/16).
+
+**flang-pixi workaround (branch `feat/upstream-zig`):** the cc/c++ shims
+send a macOS `-dynamiclib`/`-shared` link that carries `-fuse-ld=lld`
+(only libomp's, through `LIBOMP_LDFLAGS`) to `zig-ld64-dylib.sh`. That
+script relinks with lld-zig's `ld64.lld`, adding zig's own compiler_rt
+(built once from `lib/compiler_rt.zig`; `___divsc3`/`___divdc3` are not in
+libSystem). Result on omicron: 1,649 exports (the conda build's count), no
+`___dso_handle`, minos 11.0, libSystem only.
+
+**Suggested fix upstream:** create `___dso_handle` (and
+`__mh_dylib_header`) with `N_PEXT` set, as ld64 does.

@@ -52,6 +52,7 @@ jobs:
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
       has_win_arm64: ${{ steps.m.outputs.has_win_arm64 }}
+      has_native: ${{ steps.m.outputs.has_native }}
     steps:
       - id: m
         shell: python
@@ -79,6 +80,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"matrix={json.dumps(m)}\n")
               f.write(f"has_win_arm64={'true' if has_arm else 'false'}\n")
+              f.write(f"has_native={'true' if native else 'false'}\n")
 
   # ---------------------------------------------------------------------------
   census:
@@ -135,7 +137,10 @@ jobs:
   llvm:
     name: 1 llvm-zig (${{ matrix.target }})
     needs: [plan]
-    if: ${{ needs.plan.outputs.matrix != '{"include":[]}' }}
+    # Not a string compare on the matrix: json.dumps writes {"include": []}
+    # with a space, so that test never matched and a PR run (no targets) got an
+    # llvm job with an empty matrix, which fails the run (PR #1).
+    if: ${{ needs.plan.outputs.has_native == 'true' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 355
     strategy:

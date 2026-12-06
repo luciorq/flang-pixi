@@ -31,8 +31,8 @@ mkdir -p "${ZIG_GLOBAL_CACHE_DIR}"
 # libs-zig-pixi's zig-toolchain pass the same default). On macOS a
 # conda-form target (*-apple-darwin*, what CMAKE_*_COMPILER_TARGET carries for
 # compiler-rt) is rewritten to $ZIG_SHIM_TARGET, the zig form that keeps the
-# deployment floor (docs/16 D4; plain zig targets the build host, D2). No
-# silent flag drops (D5), which nothing here relies on.
+# deployment floor (docs/16 D4; plain zig targets the build host, D2). One
+# silent flag drop of conda's (D5) is kept: --exclude-libs, see the case below.
 if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
   ZIG="${SRC_DIR}/zig-upstream/zig"
   [[ -x "${ZIG}" ]] || { echo "ERROR: upstream zig not unpacked at ${ZIG}" >&2; exit 1; }
@@ -45,8 +45,9 @@ if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
     cat > "${_shims}/zig-${_t}" <<SHIM
 #!/usr/bin/env bash
 # llvm-zig: upstream zig ${_t} shim (docs/19 §6a.3 B)
-cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; args=()
+cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; args=()
 for a in "\$@"; do
+  if (( drop > 0 )); then drop=\$((drop - 1)); continue; fi
   if [[ -n "\$nxt" ]]; then
     nxt=; [[ "\$a" == *-apple-darwin* && -n "\${ZIG_SHIM_TARGET:-}" ]] && a="\$ZIG_SHIM_TARGET"
     args+=("\$a"); continue
@@ -55,6 +56,12 @@ for a in "\$@"; do
     -mcpu=*|-march=*) cpu= ;;
     -fuse-ld=lld) lld=x ;;
     -dynamiclib|-shared) dylib=x ;;
+    # --exclude-libs ALL (MLIR's runtime libs, Linux): zig rejects it; conda's
+    # zig dropped it (llvm-zig 0 exports ~2,300 LLVM symbols from them), so
+    # drop it here too, in all three spellings CMake emits.
+    -Wl,--exclude-libs,*|-Wl,-exclude-libs,*) continue ;;
+    --exclude-libs|-exclude-libs)
+      [[ "\${args[-1]:-}" == -Xlinker ]] && unset 'args[-1]'; drop=2; continue ;;
     -target) tgt=x; nxt=x ;;
     --target=*-apple-darwin*|-target=*-apple-darwin*)
       tgt=x; [[ -n "\${ZIG_SHIM_TARGET:-}" ]] && a="--target=\$ZIG_SHIM_TARGET" ;;

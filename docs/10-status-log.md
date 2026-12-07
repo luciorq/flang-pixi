@@ -19,6 +19,12 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2026-12-07:** the release below is superseded by lld-zig `_1` / flang-zig
+`_2` / flang-rt-zig `_2` / llvm-openmp `_2`, built with **upstream zig 0.17.1**
+(ziglang.org) on all six subdirs and published (entry 2026-12-07); the
+older builds stay on universe as `retain` entries. The table is kept as the
+record of the conda-forge-zig generation.
+
 | LLVM **23.1.5**, conda-forge zig **0.17.0** | linux-64 | osx-arm64 | osx-64 | win-64 | linux-aarch64 | win-arm64 |
 |---|---|---|---|---|---|---|
 | build host / mode | gamma, native | omicron, native | omicron, Rosetta | kappa, native | gamma, cross | kappa, cross |
@@ -85,6 +91,44 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-07 — next_release PUBLISHED: lld-zig 1 / flang-zig 2 / flang-rt-zig 2 / llvm-openmp 2 (upstream zig 0.17.1) on all six subdirs
+
+**Decision (user, 3a):** PR #1 merged; publish the local E6 files for five
+subdirs (build strings identical to hosted CI's) and CI's native, tested
+linux-aarch64 set (run 47714788268 artifact `channel-linux-aarch64`) in
+place of E6's cross-built one.
+
+**Ran (gamma):** upload set assembled in
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-e6/upload/` (24 files, no
+llvm-zig; each file's `info/index.json` checked: subdir, version 23.1.5,
+build numbers 1/2/2/2, `zig_` string), then
+`pixi run rattler-build -v upload prefix --channel universe --skip-existing upload/*/*.conda`
+(rattler-build 0.80.0, `~/.rattler` key).
+
+**Verified:** GraphQL lists all 24 on their platforms, none hidden or
+quarantined (54 variants checked); llvm-zig absent;
+`check-build-alignment.py`: OK (lld _1, flang/flang-rt/llvm-openmp _2 on all
+six); `prune-universe.py` dry run: **delete (0)**.
+
+**Config:** `scripts/build-alignment.json`: `release` = lld 1 / flang 2 /
+flang-rt 2 / llvm-openmp 2; `next_release` emptied; `retain` 23.1.5 gains
+flang-zig 1 (the fold-fix release, consumed by r-zig-pixi build 16), so the
+retained set is lld 0, flang-zig 0 and 1, flang-rt 1, llvm-openmp 1.
+
+**Local channel (delta):** E6's four cross-built linux-aarch64 files
+removed (`rz-push.sh rm`); `rz-push.sh sync`: 24 new, 20 local builds
+replaced by the published files; flang has no local builds left there.
+
+**Native validation:** `test.yml` against universe, run 47794281403:
+**green on all six runners**, and its log shows every runner installed the
+new set (lld `_1`, flang / flang-rt / llvm-openmp `_2`, linux-aarch64 with
+the CI strings). Peers r-zig-pixi and libs-zig-pixi told; r-zig-pixi
+confirmed its build 15 pins lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1 at
+run time (all retained) and build 16's branch pins flang-zig 1 until its
+next relock.
+
+---
 
 ## 2026-12-07 — first full hosted CI build: next_release on all six subdirs, GREEN (PR #1)
 

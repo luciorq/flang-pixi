@@ -449,7 +449,7 @@ Stays:
   the two fixes found on the way are in docs/10 2026-12-06: shims drop
   `--exclude-libs`, and the Windows build trees are dropped after install.
   Hosted CI passed 2026-12-07 on all six subdirs (run 47714788268, PR #1;
-  docs/10). Next: the user's publish decision. Was: **the
+  docs/10). **Published 2026-12-07** (docs/10). Was: **the
   release**: llvm-zig, lld-zig, flang-zig, flang-rt-zig on six subdirs,
   `next_release` numbers, each subdir to the local channel as its tests
   pass.

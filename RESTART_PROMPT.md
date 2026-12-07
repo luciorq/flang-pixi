@@ -6,7 +6,13 @@ numbered docs; this file is the map.
 
 ## Where things stand
 
-- **Published and native-tested on all six subdirs** (prefix.dev
+- **Current release (2026-12-07): lld-zig `_1` / flang-zig `_2` /
+  flang-rt-zig `_2` / llvm-openmp `_2`**, LLVM 23.1.5 built with **upstream
+  zig 0.17.1** (ziglang.org, docs/19 §6), published on all six subdirs;
+  hosted CI built it (run 47714788268, linux-aarch64 natively) and
+  `test.yml` against universe is green on all six (run 47794281403);
+  alignment OK (`release` 1/2/2/2). docs/10 2026-12-07.
+- **Previous release, still published and retained** (prefix.dev
   `universe`, docs/14): the **third aligned release, LLVM 23.1.5
   (2026-11-12) — lld-zig `_0`, flang-zig `_1` (macOS fold fix,
   2026-12-04), flang-rt-zig `_1`, llvm-openmp `zig_*_1`** on every subdir,
@@ -31,10 +37,11 @@ numbered docs; this file is the map.
   docs/10 2026-11-12). Keep universe's Base and Overrides empty.
 - **Retained** beside it (`retain` in `scripts/build-alignment.json`, keyed
   by version): the 23.1.5 lld `_0` / flang `_0` / flang-rt `_1` /
-  llvm-openmp `_1` set (published r-zig builds pin flang-zig `_0`). No
+  llvm-openmp `_1` set (r-zig build 15 pins it at run time), plus flang-zig
+  `_1` (r-zig build 16's branch pins it until its next relock). No
   23.1.1 file is left: 6/7/11 pruned 2026-12-04, 5/6/10 deleted in r-zig's
-  universe trim 2026-12-05 with its r-zig-toolchain consumers. `next_release`: lld-zig 1, flang-zig 1,
-  flang-rt-zig 2, llvm-openmp 2, llvm-zig 1.
+  universe trim 2026-12-05 with its r-zig-toolchain consumers. `next_release`: none planned (emptied
+  2026-12-07 when lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2 shipped).
 - **Every published file is libc-only at load time** (docs/18 §6.1; the
   allowlist tripwire runs at the end of every build): Linux NEEDED = glibc +
   loader (GLIBC ≤ 2.17), macOS = `libSystem.B` with `minos 11.0`, Windows =

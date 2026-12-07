@@ -92,6 +92,36 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-07 — flang embeds the absolute source path in objects (reproducibility; r-zig F64 (6)); no option, workaround via a fixed logical cwd
+
+**Asked by** r-zig-pixi's just-works lane (mvtnorm.so differed between two
+`R CMD INSTALL` runs, which unpack into random temp dirs). Measured on
+gamma with flang-zig 23.1.5 `_2` (linux-64), `flang -O2 -fpic -c t.f`.
+
+- The object holds `<logical cwd>/<name as typed>` as a `_QQclX<md5>`
+  constant: the source file the runtime reports for I/O errors and STOP
+  (loaded before `_FortranAioBeginExternalListOutput`, `_FortranAStopStatement`).
+  The md5 symbol name changes with the path.
+- The driver passes the name as typed (`-###`: `"t.f"`); the frontend makes
+  it absolute. Symlinks are kept (logical cwd); `$PWD` is honoured when it
+  names the same directory.
+- No option: `-help-hidden` / `-fc1 -help` list no prefix-map, file-reference
+  or working-dir flag; `-ffile-prefix-map`, `-fdebug-prefix-map` and
+  `-fmacro-prefix-map` are "unknown argument". A `# 1 "t.f"` line marker and
+  stdin (`<cwd>/<stdin>`) don't help.
+- **Workaround:** fix the logical cwd. Two physical dirs compiled through one
+  symlink gave byte-identical objects; `PWD=/fixed` (a link to the build dir)
+  embeds `/fixed/t.f`.
+- An upstream gap in LLVM flang (no `-ffile-prefix-map` equivalent); not
+  reported, the user decides. Not checked: `-g` builds, other platforms.
+- r-zig's follow-up (F68, omega, six packages): the symlink does not carry
+  through a whole `R CMD INSTALL`. R changes directory itself and make starts
+  the compiler without a `PWD` naming the link, so mvtnorm.so holds the real
+  path. It would take zig-fc itself setting `PWD`, and that covers Fortran
+  only.
+
+---
+
 ## 2026-12-07 — next_release PUBLISHED: lld-zig 1 / flang-zig 2 / flang-rt-zig 2 / llvm-openmp 2 (upstream zig 0.17.1) on all six subdirs
 
 **Decision (user, 3a):** PR #1 merged; publish the local E6 files for five

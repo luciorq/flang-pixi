@@ -19,7 +19,7 @@
 #   compiler_rt.lib         -> libgcc.a        (zig's libgcc replacement)
 #   zigc.lib + api-ms-*.lib -> libmsvcrt.a    (merged via llvm-ar MRI ADDLIB)
 #   <sys>.lib               -> lib<sys>.a     (advapi32, kernel32, ...)
-#   (empty archives)        -> libgcc_eh.a, libmoldname.a, libmingwex.a
+#   (empty archives)        -> libgcc_eh.a, libgcc_s.a, libmoldname.a, libmingwex.a
 #                              (SEH exception model needs no gcc_eh; modern
 #                              mingw-w64 merged mingwex/moldname into mingw32)
 #   (empty objects)         -> crtbegin.o, crtend.o (zig links without them;
@@ -127,8 +127,12 @@ if ($LASTEXITCODE -ne 0) { Write-Error "llvm-ar MRI merge failed"; exit 1 }
 # (zig 0.17: aarch64 wcstold present and __C_specific_handler resolved from the
 # UCRT api set; the 0.16-era shim + libcompat_arm64.a are gone, docs/17 section 9.)
 
-# Empty archives for the legacy names the driver emits.
-foreach ($n in @('libgcc_eh.a', 'libmoldname.a', 'libmingwex.a')) {
+# Empty archives for the legacy names the driver emits. libgcc_s.a: a
+# `-shared` link adds -lgcc_s before -lgcc (MinGW's shared libgcc import
+# library); zig has none, and its helpers come from libgcc.a (compiler_rt)
+# right after it. Missing until flang-rt-zig 2: E4 (docs/10 2026-12-06)
+# found `flang -shared` failing on it in a clean env.
+foreach ($n in @('libgcc_eh.a', 'libgcc_s.a', 'libmoldname.a', 'libmingwex.a')) {
     $p = Join-Path $DestLib $n
     Remove-Item $p -Force -ErrorAction SilentlyContinue
     & llvm-ar rcs $p

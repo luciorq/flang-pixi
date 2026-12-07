@@ -15,6 +15,78 @@ set -euxo pipefail
 export ZIG_GLOBAL_CACHE_DIR="${ZIG_GLOBAL_CACHE_DIR:-${SRC_DIR}/.zig-global-cache}"
 mkdir -p "${ZIG_GLOBAL_CACHE_DIR}"
 
+# --- upstream zig (zig_source == upstream; docs/19 §6a) ----------------------
+# The ziglang.org archive is unpacked into $SRC_DIR/zig-upstream (recipe
+# source list). Shims in place of conda's wrappers (docs/16 D3), with the
+# defaults those inject: -mcpu=baseline unless the caller gives -mcpu=/-march=,
+# and -target $ZIG_SHIM_TARGET unless the caller gives a target, and always
+# -fno-sanitize=undefined first (zig cc's UBSan traps in unoptimized
+# compiles would leave __ubsan_* references in our static archives; rzig and
+# libs-zig-pixi's zig-toolchain pass the same default). On macOS a
+# conda-form target (*-apple-darwin*, what CMAKE_*_COMPILER_TARGET carries for
+# compiler-rt) is rewritten to $ZIG_SHIM_TARGET, the zig form that keeps the
+# deployment floor (docs/16 D4; plain zig targets the build host, D2). One
+# silent flag drop of conda's (D5) is kept: --exclude-libs, see the case below.
+if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
+  ZIG="${SRC_DIR}/zig-upstream/zig"
+  [[ -x "${ZIG}" ]] || { echo "ERROR: upstream zig not unpacked at ${ZIG}" >&2; exit 1; }
+  case "${target_platform}" in
+    osx-arm64) export ZIG_SHIM_TARGET="aarch64-macos.${MACOSX_DEPLOYMENT_TARGET:-11.0}-none" ;;
+    osx-64)    export ZIG_SHIM_TARGET="x86_64-macos.${MACOSX_DEPLOYMENT_TARGET:-11.0}-none" ;;
+  esac  # linux: set with ZIG_LINUX_ABI_TARGET below
+  _shims="${SRC_DIR}/zig-shims"; mkdir -p "${_shims}"
+  for _t in cc c++; do
+    cat > "${_shims}/zig-${_t}" <<SHIM
+#!/usr/bin/env bash
+# flang-rt-zig: upstream zig ${_t} shim (docs/19 §6a.3 B)
+cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; args=()
+for a in "\$@"; do
+  if (( drop > 0 )); then drop=\$((drop - 1)); continue; fi
+  if [[ -n "\$nxt" ]]; then
+    nxt=; [[ "\$a" == *-apple-darwin* && -n "\${ZIG_SHIM_TARGET:-}" ]] && a="\$ZIG_SHIM_TARGET"
+    args+=("\$a"); continue
+  fi
+  case "\$a" in
+    -mcpu=*|-march=*) cpu= ;;
+    -fuse-ld=lld) lld=x ;;
+    -dynamiclib|-shared) dylib=x ;;
+    # --exclude-libs ALL (MLIR's runtime libs, Linux): zig rejects it; conda's
+    # zig dropped it (llvm-zig 0 exports ~2,300 LLVM symbols from them), so
+    # drop it here too, in all three spellings CMake emits.
+    -Wl,--exclude-libs,*|-Wl,-exclude-libs,*) continue ;;
+    --exclude-libs|-exclude-libs)
+      [[ "\${args[-1]:-}" == -Xlinker ]] && unset 'args[-1]'; drop=2; continue ;;
+    -target) tgt=x; nxt=x ;;
+    --target=*-apple-darwin*|-target=*-apple-darwin*)
+      tgt=x; [[ -n "\${ZIG_SHIM_TARGET:-}" ]] && a="--target=\$ZIG_SHIM_TARGET" ;;
+    --target=*|-target=*) tgt=x ;;
+  esac
+  args+=("\$a")
+done
+# -fuse-ld=lld on a macOS dylib link: ld64.lld, as conda's zig does (D7);
+# upstream zig ignores the flag and its linker exports ___dso_handle.
+if [[ -n "\$lld" && -n "\$dylib" && "\${ZIG_SHIM_TARGET:-}" == *-macos.* ]]; then
+  exec "${_shims}/zig-ld64-dylib" "\${args[@]}"
+fi
+pre=(-fno-sanitize=undefined)
+[[ -n "\$cpu" ]] && pre+=("\$cpu")
+[[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
+exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"
+SHIM
+  done
+  # macOS dylib links that ask for lld (libomp, docs/16 §3d): zig-ld64-dylib.sh.
+  install -m 755 "${RECIPE_DIR}/zig-ld64-dylib.sh" "${_shims}/zig-ld64-dylib"
+  [[ -x "${BUILD_PREFIX}/bin/ld64.lld" ]] && export ZIG_LD64_LLD="${BUILD_PREFIX}/bin/ld64.lld"
+  export ZIG_SHIM_DIR="${_shims}"
+  for _t in ar ranlib; do
+    printf '#!/bin/sh\nexec "%s" %s "$@"\n' "${ZIG}" "${_t}" > "${_shims}/zig-${_t}"
+  done
+  chmod +x "${_shims}"/zig-*
+  export ZIG ZIG_CC="${_shims}/zig-cc" ZIG_CXX="${_shims}/zig-c++" ZIG_ASM="${_shims}/zig-cc" \
+         ZIG_AR="${_shims}/zig-ar" ZIG_RANLIB="${_shims}/zig-ranlib"
+  echo "upstream zig: $("${ZIG}" version) at ${ZIG}"
+fi
+
 : "${ZIG_CC:?zig activation did not run}"
 : "${ZIG_CXX:?zig activation did not run}"
 
@@ -27,7 +99,9 @@ mkdir -p "${ZIG_GLOBAL_CACHE_DIR}"
 # real directory of symlinks into zig's lib dir, with no lib/libc++ beside it,
 # makes the probe miss and restores zig's bundled static libc++/libc++abi/
 # libunwind. Measured on gamma (with libcxx present) and omicron, 2026-09-30.
-if [[ "${target_platform}" != win-* ]]; then
+# Upstream zig has no shared-libc++ preference (docs/19 §6a.5): no mirror;
+# the allowlist tripwire below still proves libc++ is static.
+if [[ "${target_platform}" != win-* && "${ZIG_SOURCE:-conda}" != upstream ]]; then
   _zig_lib_src="${BUILD_PREFIX}/lib/zig"
   [[ -d "${_zig_lib_src}" ]] || { echo "ERROR: zig lib dir not found at ${_zig_lib_src} (conda layout changed?)" >&2; exit 1; }
   ZIG_LIB_DIR="${SRC_DIR}/zig-libdir-mirror/lib/zig"
@@ -198,6 +272,7 @@ if [[ "${target_platform}" == linux-* ]]; then
   esac
   ZIG_GLIBC_FLOOR="${ZIG_GLIBC_FLOOR:-2.17}"
   ZIG_LINUX_ABI_TARGET="${_zigarch}-linux-gnu.${ZIG_GLIBC_FLOOR}"
+  export ZIG_SHIM_TARGET="${ZIG_LINUX_ABI_TARGET}"
   CMAKE_EXTRA+=(
     "-DCMAKE_C_COMPILER_TARGET=${ZIG_LINUX_ABI_TARGET}"
     "-DCMAKE_CXX_COMPILER_TARGET=${ZIG_LINUX_ABI_TARGET}"
@@ -564,6 +639,10 @@ fi
 # trail for zig-feedstock coupling issues (docs/13).
 mkdir -p "${PREFIX}/share/flang-rt-zig"
 {
+  echo "zig_source=${ZIG_SOURCE:-conda}"
+  if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
+    echo "zig_upstream=$("${ZIG}" version) (ziglang.org archive, sha256 pinned in recipe.yaml)"
+  fi
   echo "zig_conda_package=$(ls "${BUILD_PREFIX}"/conda-meta/zig*_*.json 2>/dev/null | xargs -rn1 basename | tr '\n' ' ')"
   echo "zig_abi_target=${ZIG_LINUX_ABI_TARGET:-wrapper-default}"
 } > "${PREFIX}/share/flang-rt-zig/zig-toolchain.txt"

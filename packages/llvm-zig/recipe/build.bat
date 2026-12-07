@@ -15,6 +15,31 @@ REM ---------------------------------------------------------------------------
 if not defined ZIG_GLOBAL_CACHE_DIR set "ZIG_GLOBAL_CACHE_DIR=%SRC_DIR%\.zig-global-cache"
 if not exist "%ZIG_GLOBAL_CACHE_DIR%" mkdir "%ZIG_GLOBAL_CACHE_DIR%"
 
+REM --- upstream zig (zig_source == upstream; docs/19 section 6a) -------------
+REM The ziglang.org zip is unpacked into %SRC_DIR%\zig-upstream (recipe source
+REM list). CMake wants an executable per tool and a .cmd is not one, so build
+REM zig-shim.zig (option B, a multi-call Zig program) with that zig and copy
+REM it as zig-cc/c++/ar/ranlib/rc.exe NEXT TO zig.exe (the shim runs the
+REM zig.exe in its own directory). The shim adds -mcpu=baseline and
+REM -target %%ZIG_SHIM_TARGET%% to cc/c++ unless the caller gives them.
+if not "%ZIG_SOURCE%"=="upstream" goto :zig_ready
+set "ZIG=%SRC_DIR%\zig-upstream\zig.exe"
+if not exist "%ZIG%" ( echo ERROR: upstream zig not unpacked at %ZIG% & exit /b 1 )
+"%ZIG%" version
+"%ZIG%" build-exe -O ReleaseSafe "%RECIPE_DIR%\zig-shim.zig" -femit-bin="%SRC_DIR%\zig-upstream\zig-shim.exe"
+if errorlevel 1 ( echo ERROR: building zig-shim.exe failed & exit /b 1 )
+for %%T in (cc c++ ar ranlib rc) do copy /y "%SRC_DIR%\zig-upstream\zig-shim.exe" "%SRC_DIR%\zig-upstream\zig-%%T.exe" >nul
+set "ZIG_CC=%SRC_DIR%\zig-upstream\zig-cc.exe"
+set "ZIG_CXX=%SRC_DIR%\zig-upstream\zig-c++.exe"
+set "ZIG_ASM=%SRC_DIR%\zig-upstream\zig-cc.exe"
+set "ZIG_AR=%SRC_DIR%\zig-upstream\zig-ar.exe"
+set "ZIG_RANLIB=%SRC_DIR%\zig-upstream\zig-ranlib.exe"
+set "ZIG_RC=%SRC_DIR%\zig-upstream\zig-rc.exe"
+set "ZIG_RC_CMAKE=%SRC_DIR:\=/%/zig-upstream/zig-rc.exe"
+if "%target_platform%"=="win-arm64" ( set "ZIG_SHIM_TARGET=aarch64-windows-gnu" ) else ( set "ZIG_SHIM_TARGET=x86_64-windows-gnu" )
+"%ZIG_CC%" --version
+:zig_ready
+
 if not defined ZIG_CC (
   echo ERROR: ZIG_CC unset - zig activation did not run.
   exit /b 1
@@ -220,6 +245,12 @@ for %%T in (llvm-tblgen mlir-tblgen clang-tblgen) do (
     if exist "build\bin\%%T.exe" copy /Y "build\bin\%%T.exe" "%LIBRARY_BIN%\%%T.exe"
   )
 )
+
+REM Nothing below reads the CMake build tree: drop it now. On kappa an
+REM X86;AArch64 build tree plus rattler-build's packaging of the ~5 GB
+REM install took C: from 25 GB to 4.6 GB free (docs/10 2026-12-06, E6);
+REM other sessions share that disk.
+rmdir /s /q build
 
 REM Strip installed binaries and plugin DLLs -- mirrors the unix build.sh
 REM strip pass (llvm-strip --strip-all/--strip-unneeded). Unverified on

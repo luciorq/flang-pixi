@@ -86,6 +86,48 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-07 — first full hosted CI build: next_release on all six subdirs, GREEN (PR #1)
+
+**Ran:** `gh workflow run build.yml --ref feat/upstream-zig -f targets=linux-64,linux-aarch64,osx-64,osx-arm64,win-64,win-arm64 -f publish=false`
+(run 47714788268, commit 67574df, GitHub-hosted 4-core runners). First
+full hosted build ever; the only earlier `build.yml` run was cancelled.
+
+**Result:** PASS, every job: census ×6, llvm/lld/flang/flang-rt ×5
+native, win-arm64 cross ×4, smoke ×6 (win-arm64 smoke on windows-11-arm).
+Wall clock 10 h 11 min (23:12 → 09:23 UTC).
+
+| stage | linux-64 | linux-aarch64 | osx-64 | osx-arm64 | win-64 | win-arm64 (cross) |
+|---|---|---|---|---|---|---|
+| llvm-zig | 87 | 43 | 196 | 76 | 144 | 80 |
+| lld-zig | 10 | 5 | 13 | 9 | 13 | 14 |
+| flang-zig | 54 | 61 | 117 | 87 | 49 | 90 |
+| flang-rt-zig | 7 | 7 | 21 | 12 | 35 | 37 |
+
+(minutes; the 355-min job cap was never close: the worst is osx-64
+llvm-zig at 196 min on macos-15-intel.)
+
+**Build strings:** identical to the local E6 builds on five subdirs. linux-aarch64
+differs, as expected: CI builds it natively on ubuntu-24.04-arm (and runs its
+tests), E6 cross-built it from linux-64, and the hash covers the build
+platform. CI linux-aarch64: llvm-zig `zig_d27439d_1`, lld-zig `zig_9514942_1`,
+flang-zig `zig_8331375_2`, flang-rt-zig / llvm-openmp `zig_9514942_2`.
+The run's `channel-<subdir>` artifacts hold all 30 packages (0.8–1.5 GB each).
+
+**Two workflow bugs fixed on the way** (both older than the PR):
+- census `hardware` step called `wmic`, gone from the windows-2025 and
+  windows-11-arm images (exit 127) → PowerShell `Get-CimInstance`, non-fatal
+  (67574df).
+- the llvm job's skip test compared the matrix with `'{"include":[]}'`, but
+  `json.dumps` writes `{"include": []}`; every PR run got an llvm job with an
+  empty matrix and failed → new plan output `has_native` (2848f00). PR #1's
+  checks are green with it (run 47718282009).
+
+**Open for the user:** which linux-aarch64 set to publish: CI's native,
+tested one (recommended) or E6's cross-built one already in delta's local
+channel. Publishing itself still waits for the user's word.
+
+---
+
 ## 2026-12-06 — Unified plan across r-zig-pixi, libs-zig-pixi and flang-pixi (decisions for flang)
 
 The user approved a unified plan for the three repositories on 2026-12-06

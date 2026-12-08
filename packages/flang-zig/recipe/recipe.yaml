@@ -156,6 +156,15 @@ build:
   #    patch); the build itself maps its directories (-ffile-prefix-map in
   #    the zig shims) and drops the VC revision. Pins lld-zig 2.
   number: 3
+  # Reproducible macOS builds (docs/10 2026-12-08): no relinking on osx. Our
+  # CMake builds already write relative rpaths and @rpath install names; when
+  # rattler-build relinks anyway it re-signs every file, with the host's
+  # codesign (the signature follows the macOS version) or its built-in signer
+  # (invalid signatures on macOS 26, llvm-config killed). Without relinking
+  # each binary keeps the deterministic signature from zig / llvm-strip.
+  # scripts/check-macho-relocatable.py fails the build on any absolute path.
+  dynamic_linking:
+    binary_relocation: ${{ not osx }}
   string: zig_${{ hash }}_${{ build_number }}
   script:
     env:

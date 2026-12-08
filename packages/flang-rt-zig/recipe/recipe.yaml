@@ -261,6 +261,9 @@ outputs:
       run_exports: false
     build:
       string: zig_${{ hash }}_${{ build_number }}
+      # no relinking on osx (llvm-zig's recipe has the reason, docs/10 2026-12-08)
+      dynamic_linking:
+        binary_relocation: ${{ not osx }}
       # conda-forge llvm-openmp's runtime files (docs/18 §5.1), minus libompd
       # and libarcher (OMPD and the OMPT tools are off; nothing in R uses
       # them), plus the MinGW import library on Windows. build.sh / build.bat
@@ -348,6 +351,9 @@ outputs:
       run_exports: false
     build:
       string: zig_${{ hash }}_${{ build_number }}
+      # no relinking on osx (llvm-zig's recipe has the reason, docs/10 2026-12-08)
+      dynamic_linking:
+        binary_relocation: ${{ not osx }}
       # Everything the build installed except llvm-openmp's files.
       files:
         include:

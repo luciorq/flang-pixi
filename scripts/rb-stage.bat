@@ -33,8 +33,6 @@ REM A failed stage leaves its work tree behind; clear it BEFORE building too
 REM (2026-10-07: 20 GB of a failed win-arm64 attempt filled kappa's disk).
 rmdir /s /q "%RB_OUT%\bld" 2>nul
 set "CHAN=file:///%ROOT:\=/%/channel"
-REM rattler-build's built-in Mach-O signer (rb-stage.sh has the reason)
-set "RATTLER_BUILD_BUILTIN_CODESIGN=1"
 echo == rattler-build %PKG% -^> %TARGET% (build %HOST%, test=!TEST!, out=%RB_OUT%)
 rattler-build build --recipe "%ROOT%\packages\%PKG%\recipe\recipe.yaml" --variant-config "%ROOT%\packages\%PKG%\recipe\variants.yaml" --target-platform %TARGET% !BP! --test !TEST! -c "%CHAN%" -c conda-forge --output-dir "%RB_OUT%" !EXTRA!
 if errorlevel 1 exit /b 1
@@ -45,6 +43,8 @@ REM flang-rt-zig's recipe has a second output since 23.1.5 build 0: libomp.
 set "BUILT_OMP="
 if "%PKG%"=="flang-rt-zig" for /f "delims=" %%F in ('dir /b /o-d "%RB_OUT%\%TARGET%\llvm-openmp-2*.conda"') do if not defined BUILT_OMP set "BUILT_OMP="%RB_OUT%\%TARGET%\%%F""
 pixi exec --spec "python>=3.14" --spec pyyaml python "%ROOT%\scripts\check-stdlib-floor.py" "%ROOT%\packages\%PKG%\recipe\variants.yaml" "!BUILT!" !BUILT_OMP!
+if errorlevel 1 exit /b 1
+python "%ROOT%\scripts\check-macho-relocatable.py" "!BUILT!" !BUILT_OMP!
 if errorlevel 1 exit /b 1
 REM Reproducible packages (rb-stage.sh has the reason, docs/10 2026-12-07):
 REM fixed timestamps and paths before the package enters the channel.

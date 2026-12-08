@@ -67,8 +67,6 @@ runs:
         chan="file://$(pwd)/$OUT"
         case "$RUNNER_OS" in Windows) chan="file:///$(cygpath -m "$(pwd)")/$OUT";; esac
         bp=""; [ -n "${{ inputs.build_platform }}" ] && bp="--build-platform ${{ inputs.build_platform }}"
-        # reproducible Mach-O signatures (scripts/rb-stage.sh)
-        export RATTLER_BUILD_BUILTIN_CODESIGN=1
         pixi run -- rattler-build build \
           --recipe packages/${{ inputs.package }}/recipe/recipe.yaml \
           --variant-config packages/${{ inputs.package }}/recipe/variants.yaml \
@@ -102,6 +100,9 @@ runs:
         # same fixed values as scripts/rb-stage.sh: epoch = HEAD's commit
         # time, the output dir (here also the channel) -> /rb-out
         epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
+        # osx packages are not relinked: no absolute Mach-O load paths allowed
+        # shellcheck disable=SC2086
+        pixi run python scripts/check-macho-relocatable.py $built
         dir="$(pwd)/$OUT"; [[ "$RUNNER_OS" == Windows ]] && dir="$(cygpath -w "$dir")"
         # shellcheck disable=SC2086
         pixi run python scripts/canonicalize-conda.py --epoch "$epoch" --map "$dir=/rb-out" $built

@@ -32,10 +32,6 @@ lulu_guard "rattler-build=$(command -v rattler-build)" "repo=$root/x" "RB_OUT=$o
 # (2026-10-07: a failed attempt's 20 GB work dir filled kappa's disk).
 rm -rf "$out/bld"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) chan="file:///$(cygpath -m "$root")/channel";; *) chan="file://$root/channel";; esac
-# rattler-build re-signs every Mach-O file it rewrites; with the host's
-# /usr/bin/codesign the signature follows the macOS version (omicron 26.4 vs
-# the CI runner's 15.8 differed, 2026-12-08). Its built-in signer does not.
-export RATTLER_BUILD_BUILTIN_CODESIGN=1
 echo "== rattler-build $pkg -> $target (build $host, test=$test, out=$out)"
 rattler-build build \
   --recipe "$root/packages/$pkg/recipe/recipe.yaml" \
@@ -49,6 +45,10 @@ built=$(ls -t "$out/$target"/${pkg}-*.conda | head -1)
 [[ "$pkg" == flang-rt-zig ]] && built="$built $(ls -t "$out/$target"/llvm-openmp-[0-9]*.conda | head -1)"
 # shellcheck disable=SC2086
 pixi exec --spec "python>=3.14" --spec pyyaml python "$root/scripts/check-stdlib-floor.py" "$root/packages/$pkg/recipe/variants.yaml" $built
+# osx packages are not relinked (recipes: binary_relocation false on osx,
+# docs/10 2026-12-08), so nothing rewrites an absolute load path: check.
+# shellcheck disable=SC2086
+python "$root/scripts/check-macho-relocatable.py" $built
 # Reproducible packages (docs/10 2026-12-07): rewrite the per-build
 # provenance (timestamps, local paths) to fixed values BEFORE the package
 # enters the channel, so later stages record canonical dependency hashes.

@@ -228,6 +228,25 @@ build strings, linux-64, compared member by member):
      the host's macOS; `RATTLER_BUILD_BUILTIN_CODESIGN=1` switches to its
      built-in signer. Set in rb-stage.sh / .bat and the CI stage action.
   The omicron chain was stopped (lock released) to rerun with both fixes.
+  **Correction to 2 (same day):** with `RATTLER_BUILD_BUILTIN_CODESIGN=1` the
+  omicron llvm-zig test was killed (`llvm-config --version`: status 137);
+  `codesign -v`: "invalid signature (code or signature have been modified)",
+  flags `adhoc,linker-signed`, on llvm-config, clang-23, libLTO.dylib.
+  rattler-build's built-in signer (`arwen_codesign` with `with_linker_signed`)
+  wrote signatures macOS 26 rejects. Not `-Wl,-S` (a `-Wl,-S` test binary,
+  and the same after `llvm-strip --strip-all`, verify and run). rattler-build
+  relinked every binary ("Relinking …": it adds `$PREFIX/lib` as an rpath
+  where none resolves there, and dedups rpaths) and so re-signed every one.
+  Fix instead: **no relinking on osx** (`dynamic_linking: binary_relocation:
+  ${{ not osx }}` in llvm/lld/flang-zig and both flang-rt outputs; linux
+  renders unchanged, osx `false`). Our CMake builds already write
+  `@loader_path` rpaths and `@rpath` install names, so each binary keeps the
+  deterministic, valid signature from zig's linker / llvm-strip. New tripwire
+  `scripts/check-macho-relocatable.py` (rb-stage.sh/.bat, CI stage action):
+  fails on any LC_RPATH / LC_*DYLIB path that is not `@rpath/`,
+  `@loader_path`, `@executable_path`, `/usr/lib/` or `/System/Library/`
+  (CI's relinked osx-arm64 llvm-zig: 126 Mach-O files OK). The built-in
+  signer setting is removed.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

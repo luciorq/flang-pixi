@@ -32,6 +32,10 @@ lulu_guard "rattler-build=$(command -v rattler-build)" "repo=$root/x" "RB_OUT=$o
 # (2026-10-07: a failed attempt's 20 GB work dir filled kappa's disk).
 rm -rf "$out/bld"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) chan="file:///$(cygpath -m "$root")/channel";; *) chan="file://$root/channel";; esac
+# rattler-build re-signs every Mach-O file it rewrites; with the host's
+# /usr/bin/codesign the signature follows the macOS version (omicron 26.4 vs
+# the CI runner's 15.8 differed, 2026-12-08). Its built-in signer does not.
+export RATTLER_BUILD_BUILTIN_CODESIGN=1
 echo "== rattler-build $pkg -> $target (build $host, test=$test, out=$out)"
 rattler-build build \
   --recipe "$root/packages/$pkg/recipe/recipe.yaml" \

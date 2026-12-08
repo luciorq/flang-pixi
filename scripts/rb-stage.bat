@@ -33,6 +33,8 @@ REM A failed stage leaves its work tree behind; clear it BEFORE building too
 REM (2026-10-07: 20 GB of a failed win-arm64 attempt filled kappa's disk).
 rmdir /s /q "%RB_OUT%\bld" 2>nul
 set "CHAN=file:///%ROOT:\=/%/channel"
+REM rattler-build's built-in Mach-O signer (rb-stage.sh has the reason)
+set "RATTLER_BUILD_BUILTIN_CODESIGN=1"
 echo == rattler-build %PKG% -^> %TARGET% (build %HOST%, test=!TEST!, out=%RB_OUT%)
 rattler-build build --recipe "%ROOT%\packages\%PKG%\recipe\recipe.yaml" --variant-config "%ROOT%\packages\%PKG%\recipe\variants.yaml" --target-platform %TARGET% !BP! --test !TEST! -c "%CHAN%" -c conda-forge --output-dir "%RB_OUT%" !EXTRA!
 if errorlevel 1 exit /b 1

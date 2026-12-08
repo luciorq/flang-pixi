@@ -83,6 +83,10 @@ pre+=(-ffile-prefix-map=${SRC_DIR}=/usr/src/llvm-zig -ffile-prefix-map=${PREFIX}
 # flags, and their debug info records the build directory (llvm-zig's
 # libexec utilities carried it, docs/10 2026-12-07); drop debug info at link.
 [[ -n "\$link" && "${target_platform}" == linux-* ]] && pre+=(-Wl,--strip-debug)
+# macOS link lines: zig's Mach-O UUID hashes the debug map (N_OSO, the input
+# objects' absolute paths), so it followed the build directory even though
+# the binaries are stripped later (omicron vs CI, 2026-12-08). -S: no debug map.
+[[ -n "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Wl,-S)
 [[ -n "\$cpu" ]] && pre+=("\$cpu")
 [[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
 exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"

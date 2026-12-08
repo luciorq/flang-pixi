@@ -202,6 +202,32 @@ build strings, linux-64, compared member by member):
   directory at CPU_COUNT=12 (flang ~13 min; was ~60 at the old -j2 cap);
   peak single compile 4.1 GB (flang lib/Lower OpenMP.cpp), free memory never
   under ~38 GB with both chains running.
+- **Across hosts (2026-12-08):** commit 36d7d2d built on omega (rc,
+  SOURCE_DATE_EPOCH = its commit time 1796692344) and by hosted CI (run
+  47963500759, PR #2). llvm-zig linux-64: 6,645 of 6,646 members identical,
+  every binary included; only `rendered_recipe.yaml` differed, by the build
+  host's virtual packages (`__glibc=2.43` / `__archspec=cascadelake` on omega,
+  `2.39` / `zen2` on the runner). The normalizer now drops their values
+  (`- __glibc`, `- __archspec`, … for unix/linux/glibc/archspec/osx/win/
+  cuda). Re-normalized with it, omega's and CI's llvm-zig are
+  **byte-identical** (`e806b037…`). CI's normalize step adds ~20 min to the
+  4-core linux-64 llvm-zig job (2 h 08 min vs 1 h 27 min).
+- **macOS across hosts (2026-12-08):** commit 36d7d2d, llvm-zig osx-arm64 on
+  omicron (macOS 26.4.1, M2) vs CI (macos-15, 15.8.2, M1): 787 of 6,642
+  files differed. In `clang-format`, every byte before the code signature
+  matched except the 16-byte `LC_UUID`; `__LINKEDIT` (the signature) was
+  25,760 vs 48,160 bytes. Two causes, two fixes:
+  1. zig 0.17.1's Mach-O UUID hashes the debug map (N_OSO = the input
+     objects' absolute paths) even when the output is stripped later: the same
+     object linked from two paths got two UUIDs (gamma test); with `-Wl,-S`
+     the UUID is path-independent (and no build path is left). The unix
+     shims pass `-Wl,-S` on osx link lines; `zig-ld64-dylib.sh` passes `-S`
+     to ld64.lld.
+  2. rattler-build re-signs every Mach-O file it rewrites with
+     `/usr/bin/codesign -f -s -` (`macos/link.rs`), so the signature follows
+     the host's macOS; `RATTLER_BUILD_BUILTIN_CODESIGN=1` switches to its
+     built-in signer. Set in rb-stage.sh / .bat and the CI stage action.
+  The omicron chain was stopped (lock released) to rerun with both fixes.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

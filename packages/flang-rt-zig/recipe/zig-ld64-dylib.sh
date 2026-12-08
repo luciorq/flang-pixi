@@ -51,4 +51,6 @@ if [[ ! -f "$crt" ]]; then
   "$ZIG" build-lib -target "$ZIG_SHIM_TARGET" -mcpu=baseline -O ReleaseFast -fPIC -fstrip \
     "$(dirname "$ZIG")/lib/compiler_rt.zig" --name compiler_rt -femit-bin="$crt"
 fi
-exec "$ZIG_LD64_LLD" "${out[@]}" "${inputs[@]}" "$crt" -lSystem
+# -S: no debug map at all, so the LC_UUID cannot follow input paths (docs/10
+# 2026-12-08, reproducible builds).
+exec "$ZIG_LD64_LLD" -S "${out[@]}" "${inputs[@]}" "$crt" -lSystem

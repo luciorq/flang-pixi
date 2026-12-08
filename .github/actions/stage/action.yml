@@ -67,6 +67,8 @@ runs:
         chan="file://$(pwd)/$OUT"
         case "$RUNNER_OS" in Windows) chan="file:///$(cygpath -m "$(pwd)")/$OUT";; esac
         bp=""; [ -n "${{ inputs.build_platform }}" ] && bp="--build-platform ${{ inputs.build_platform }}"
+        # reproducible Mach-O signatures (scripts/rb-stage.sh)
+        export RATTLER_BUILD_BUILTIN_CODESIGN=1
         pixi run -- rattler-build build \
           --recipe packages/${{ inputs.package }}/recipe/recipe.yaml \
           --variant-config packages/${{ inputs.package }}/recipe/variants.yaml \

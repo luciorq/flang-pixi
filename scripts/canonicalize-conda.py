@@ -51,6 +51,10 @@ def rewrite_text(name, data, epoch, maps):
         t = re.sub(r"host_env_placehold[_placehold]*", "host_env_placehold", t)
         if name.endswith(".yaml"):
             t = sort_unordered_maps(t)
+            # build-host facts (glibc version, CPU microarchitecture, kernel,
+            # macOS / Windows versions) listed as virtual packages: omega and
+            # a GitHub runner differed only by these (2026-12-08)
+            t = re.sub(r"(?m)^(\s*- __(?:unix|linux|glibc|archspec|osx|win|cuda))=\S+$", r"\1", t)
             iso = __import__("datetime").datetime.fromtimestamp(epoch, __import__("datetime").UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             t = re.sub(r"(?m)^(\s*timestamp: )\d{4}-\d\d-\d\dT[0-9:.]+Z$", rf"\g<1>{iso}", t)
             t = re.sub(r"(?m)^(\s*indexed_timestamp: )\d+$", rf"\g<1>{epoch * 1000}", t)

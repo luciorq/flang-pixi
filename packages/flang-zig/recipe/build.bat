@@ -57,7 +57,13 @@ REM in "C:\Users" as an invalid character escape when the value crosses
 REM try_compile boundaries. Forward-slash everything CMake sees.
 set "SRC_DIR_CMAKE=%SRC_DIR:\=/%"
 
+REM One flang compile job per 4 GB of free memory, at least 2, at most
+REM CPU_COUNT (variants.yaml has the reason; 2026-12-07).
+if not defined FLANG_PARALLEL_COMPILE_JOBS (
+  for /f %%J in ('powershell -NoProfile -Command "[math]::Max(2,[math]::Min(%CPU_COUNT%,[math]::Floor((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/4194304)))"') do set "FLANG_PARALLEL_COMPILE_JOBS=%%J"
+)
 if not defined FLANG_PARALLEL_COMPILE_JOBS set "FLANG_PARALLEL_COMPILE_JOBS=2"
+echo FLANG_PARALLEL_COMPILE_JOBS=%FLANG_PARALLEL_COMPILE_JOBS%
 
 REM MinGW-w64/UCRT ABI, not MSVC -- see stage 1's build.bat for the full
 REM rationale and docs/11-r-zig-integration.md for why R requires it.
@@ -113,6 +119,7 @@ cmake -G Ninja -S flang -B build %WIN_ABI_ARGS% %CROSS_ARGS% ^
   -DCMAKE_RANLIB="%ZIG_RANLIB_CMAKE%" ^
   -DCMAKE_RC_COMPILER="%ZIG_RC_CMAKE%" ^
   -DCMAKE_BUILD_TYPE=Release ^
+  -DLLVM_APPEND_VC_REV=OFF ^
   -DCMAKE_INSTALL_PREFIX="%LIBRARY_PREFIX%" ^
   -DCMAKE_PREFIX_PATH="%LIBRARY_PREFIX%" ^
   -DCMAKE_CXX_STANDARD=17 ^

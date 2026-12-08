@@ -44,7 +44,7 @@ if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
     cat > "${_shims}/zig-${_t}" <<SHIM
 #!/usr/bin/env bash
 # flang-zig: upstream zig ${_t} shim (docs/19 §6a.3 B)
-cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; args=()
+cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; link=x; args=()
 for a in "\$@"; do
   if (( drop > 0 )); then drop=\$((drop - 1)); continue; fi
   if [[ -n "\$nxt" ]]; then
@@ -55,6 +55,7 @@ for a in "\$@"; do
     -mcpu=*|-march=*) cpu= ;;
     -fuse-ld=lld) lld=x ;;
     -dynamiclib|-shared) dylib=x ;;
+    -c|-S|-E|-M|-MM|-fsyntax-only) link= ;;
     # --exclude-libs ALL (MLIR's runtime libs, Linux): zig rejects it; conda's
     # zig dropped it (llvm-zig 0 exports ~2,300 LLVM symbols from them), so
     # drop it here too, in all three spellings CMake emits.
@@ -74,6 +75,13 @@ if [[ -n "\$lld" && -n "\$dylib" && "\${ZIG_SHIM_TARGET:-}" == *-macos.* ]]; the
   exec "${_shims}/zig-ld64-dylib" "\${args[@]}"
 fi
 pre=(-fno-sanitize=undefined)
+# Reproducible builds (docs/10 2026-12-07): the build directories, which
+# differ per build, are mapped to fixed paths in __FILE__ and debug info.
+pre+=(-ffile-prefix-map=${SRC_DIR}=/usr/src/flang-zig -ffile-prefix-map=${PREFIX}=/opt/prefix -ffile-prefix-map=${BUILD_PREFIX}=/opt/build-prefix)
+# Linux link lines: zig compiles glibc's start files itself, outside these
+# flags, and their debug info records the build directory (llvm-zig's
+# libexec utilities carried it, docs/10 2026-12-07); drop debug info at link.
+[[ -n "\$link" && "${target_platform}" == linux-* ]] && pre+=(-Wl,--strip-debug)
 [[ -n "\$cpu" ]] && pre+=("\$cpu")
 [[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
 exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"
@@ -149,7 +157,19 @@ if [[ "${target_platform}" == osx-* ]]; then
   CXXFLAGS+=" -fvisibility=hidden"
 fi
 
-FLANG_PARALLEL_COMPILE_JOBS="${FLANG_PARALLEL_COMPILE_JOBS:-2}"
+# One flang compile job per 4 GB of free memory, 2..CPU_COUNT (variants.yaml
+# has the reason; 2026-12-07).
+if [[ -z "${FLANG_PARALLEL_COMPILE_JOBS:-}" ]]; then
+  if [[ -r /proc/meminfo ]]; then
+    _free_kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+  else
+    _free_kb=$(( $(sysctl -n hw.memsize) / 1024 / 2 ))   # macOS: half of RAM
+  fi
+  FLANG_PARALLEL_COMPILE_JOBS=$(( _free_kb / (4 * 1024 * 1024) ))
+  (( FLANG_PARALLEL_COMPILE_JOBS < 2 )) && FLANG_PARALLEL_COMPILE_JOBS=2
+  (( FLANG_PARALLEL_COMPILE_JOBS > ${CPU_COUNT:-2} )) && FLANG_PARALLEL_COMPILE_JOBS=${CPU_COUNT:-2}
+fi
+echo "FLANG_PARALLEL_COMPILE_JOBS=${FLANG_PARALLEL_COMPILE_JOBS}"
 
 # --- host triple -------------------------------------------------------------
 # Normally set by conda-forge's gcc/clang compiler activation, which we don't
@@ -283,6 +303,7 @@ cmake -G Ninja -S flang -B build \
   -DCMAKE_AR="${AR_BIN}" \
   -DCMAKE_RANLIB="${RANLIB_BIN}" \
   -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_APPEND_VC_REV=OFF \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DCMAKE_PREFIX_PATH="${PREFIX}" \

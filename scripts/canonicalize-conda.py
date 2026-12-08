@@ -55,6 +55,9 @@ def rewrite_text(name, data, epoch, maps):
             # macOS / Windows versions) listed as virtual packages: omega and
             # a GitHub runner differed only by these (2026-12-08)
             t = re.sub(r"(?m)^(\s*- __(?:unix|linux|glibc|archspec|osx|win|cuda))=\S+$", r"\1", t)
+            # a GPU on the build host adds __cuda / __cuda_arch (kappa, not a
+            # CI runner): whether the host has one is no property of the package
+            t = re.sub(r"(?m)^\s*- __cuda(?:_arch)?(?:=\S+)?\n", "", t)
             iso = __import__("datetime").datetime.fromtimestamp(epoch, __import__("datetime").UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             t = re.sub(r"(?m)^(\s*timestamp: )\d{4}-\d\d-\d\dT[0-9:.]+Z$", rf"\g<1>{iso}", t)
             t = re.sub(r"(?m)^(\s*indexed_timestamp: )\d+$", rf"\g<1>{epoch * 1000}", t)

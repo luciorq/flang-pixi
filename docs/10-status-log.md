@@ -264,6 +264,30 @@ build strings, linux-64, compared member by member):
   2026-12-08T00:00Z) is read by rb-stage.sh / .bat and the CI stage action
   unless SOURCE_DATE_EPOCH is set; an uncommitted tree built locally and the
   committed tree built by CI now give the same bytes.
+  **Windows across hosts (a079456, kappa vs CI windows-2025):** llvm-zig
+  win-64 differed in 809 of 6,644 files, all the same size. In `count.exe`
+  20 bytes: the COFF `TimeDateStamp`, two debug-directory timestamps and the
+  16-byte CodeView GUID. zig 0.17.1's PE linker writes different values on
+  every link of the same objects (gamma test: `SOURCE_DATE_EPOCH`, `-g0`,
+  `-Wl,--build-id=none` and `-Wl,/Brepro` do not help; `--no-insert-timestamp`
+  and `/timestamp:` are "unsupported linker arg"); with `-s` two links are
+  the same bytes. `zig-shim.zig` passes `-s` on Windows link lines (cc/c++
+  without -c/-S/-E/-M/-MM/-fsyntax-only, target_platform win-*). Also
+  kappa's GPU added `__cuda` / `__cuda_arch` virtual packages to the
+  rendered recipe: the normalizer drops those lines.
+  **macOS across hosts, second round (c5594e4, omicron vs CI run
+  48073845100):** signatures and UUIDs now matched (sizes equal everywhere),
+  668 of 6,642 llvm-zig files still differed:
+  1. `include/clang/Config/config.h` `HOST_LINK_VERSION` "1266.8" vs
+     "1167.5": clang's CMake runs the host's `ld -v` unless the cache value is
+     set (it is the driver's default `-mlinker-version`). llvm-zig sets
+     `-DHOST_LINK_VERSION=1167.5` on osx (the older of the two).
+  2. every `.a`: the `__.SYMDEF SORTED` and member headers held the real
+     mtime and the build user's uid (omicron 502, runner 501). LLVM's ar /
+     ranlib are non-deterministic by default on Darwin only (Linux / Windows
+     archives already matched). The `zig-ar` shim appends `D` to ar's
+     operation word, `zig-ranlib` passes `-D`, on every platform (gamma test:
+     two Darwin-format archives 2 s apart identical).
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

@@ -95,9 +95,17 @@ SHIM
   install -m 755 "${RECIPE_DIR}/zig-ld64-dylib.sh" "${_shims}/zig-ld64-dylib"
   [[ -x "${BUILD_PREFIX}/bin/ld64.lld" ]] && export ZIG_LD64_LLD="${BUILD_PREFIX}/bin/ld64.lld"
   export ZIG_SHIM_DIR="${_shims}"
-  for _t in ar ranlib; do
-    printf '#!/bin/sh\nexec "%s" %s "$@"\n' "${ZIG}" "${_t}" > "${_shims}/zig-${_t}"
-  done
+  # Deterministic archives (docs/10 2026-12-08): LLVM's ar / ranlib default
+  # to real timestamps and uids on Darwin (omicron's and the CI runner's .a
+  # files differed in the member headers); D / -D everywhere (the default
+  # elsewhere anyway). ar's first argument is its operation-and-modifier word.
+  cat > "${_shims}/zig-ar" <<SHIM
+#!/bin/sh
+case "\$1" in -*|*U*|"") exec "${ZIG}" ar "\$@" ;; esac
+op="\$1"; shift
+exec "${ZIG}" ar "\${op}D" "\$@"
+SHIM
+  printf '#!/bin/sh\nexec "%s" ranlib -D "$@"\n' "${ZIG}" > "${_shims}/zig-ranlib"
   chmod +x "${_shims}"/zig-*
   export ZIG ZIG_CC="${_shims}/zig-cc" ZIG_CXX="${_shims}/zig-c++" ZIG_ASM="${_shims}/zig-cc" \
          ZIG_AR="${_shims}/zig-ar" ZIG_RANLIB="${_shims}/zig-ranlib"

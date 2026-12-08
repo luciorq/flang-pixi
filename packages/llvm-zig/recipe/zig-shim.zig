@@ -13,6 +13,7 @@
 //!   - "-fno-sanitize=undefined" is always prepended (zig cc's UBSan traps in
 //!     unoptimized compiles; rzig and libs-zig-pixi's zig-toolchain do the same),
 //!     so a later -fsanitize= from the caller still wins.
+//!   - "-s" on Windows link lines (reproducible PE timestamps / debug GUID);
 //!   - "-ffile-prefix-map=<dir>=<fixed>" for $SRC_DIR (-> /usr/src/$PKG_NAME),
 //!     $PREFIX (-> /opt/prefix) and $BUILD_PREFIX (-> /opt/build-prefix), in
 //!     the backslash and the forward-slash spelling: reproducible builds
@@ -56,6 +57,20 @@ pub fn main(init: std.process.Init) !void {
     }
     if (is_cc) try argv.append(arena, "-fno-sanitize=undefined");
     if (want_cpu) try argv.append(arena, "-mcpu=baseline");
+    // Windows link lines get -s (docs/10 2026-12-08): unstripped, zig's PE
+    // linker writes a different COFF / debug-directory timestamp and debug
+    // GUID on every link, so two builds of the same objects differed;
+    // stripped, the output is the same bytes. Linux uses -Wl,--strip-debug
+    // and macOS -Wl,-S for the same reason (build.sh).
+    if (is_cc) {
+        var link = true;
+        for (args[1..]) |a| {
+            if (std.mem.eql(u8, a, "-c") or std.mem.eql(u8, a, "-S") or std.mem.eql(u8, a, "-E") or
+                std.mem.eql(u8, a, "-M") or std.mem.eql(u8, a, "-MM") or std.mem.eql(u8, a, "-fsyntax-only")) link = false;
+        }
+        const tp = init.environ_map.get("target_platform") orelse "";
+        if (link and std.mem.startsWith(u8, tp, "win-")) try argv.append(arena, "-s");
+    }
     if (is_cc) {
         const pkg = init.environ_map.get("PKG_NAME") orelse "pkg";
         const maps = [_][2][]const u8{

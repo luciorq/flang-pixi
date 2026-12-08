@@ -101,6 +101,27 @@ op="\$1"; shift
 exec "${ZIG}" ar "\${op}D" "\$@"
 SHIM
   printf '#!/bin/sh\nexec "%s" ranlib -D "$@"\n' "${ZIG}" > "${_shims}/zig-ranlib"
+  # Apple hosts: LLVM's CMake (UseLibtool.cmake, Apple host AND target) makes
+  # static libraries with `xcrun libtool -static`, not CMAKE_AR, and Apple's
+  # libtool writes the real time and uid into every member header (omicron's
+  # and the CI runner's .a files differed, 2026-12-08). This stand-in (given
+  # as CMAKE_LIBTOOL on osx) runs zig ar in deterministic Darwin format.
+  cat > "${_shims}/zig-libtool" <<SHIM
+#!/usr/bin/env bash
+out=; objs=()
+while ((\$#)); do
+  case "\$1" in
+    -static|-no_warning_for_no_symbols) ;;
+    -V) echo "flang-pixi zig-libtool (zig ar, deterministic)"; exit 0 ;;
+    -o) shift; out="\$1" ;;
+    *) objs+=("\$1") ;;
+  esac
+  shift
+done
+[[ -n "\$out" ]] || { echo "zig-libtool: no -o" >&2; exit 1; }
+rm -f "\$out"
+exec "${ZIG}" ar qcsD --format=darwin "\$out" "\${objs[@]}"
+SHIM
   chmod +x "${_shims}"/zig-*
   export ZIG ZIG_CC="${_shims}/zig-cc" ZIG_CXX="${_shims}/zig-c++" ZIG_ASM="${_shims}/zig-cc" \
          ZIG_AR="${_shims}/zig-ar" ZIG_RANLIB="${_shims}/zig-ranlib"
@@ -320,6 +341,8 @@ if [[ "${target_platform}" == osx-* ]]; then
   # default and what rattler-build's relinking used to produce.
   export LDFLAGS="-Wl,-rpath,@loader_path/../lib"
   CMAKE_EXTRA+=("-DCMAKE_INSTALL_RPATH=@loader_path/../lib")
+  # deterministic static libraries on Apple hosts (zig-libtool above)
+  [[ -x "${ZIG_SHIM_DIR:-}/zig-libtool" ]] && CMAKE_EXTRA+=("-DCMAKE_LIBTOOL=${ZIG_SHIM_DIR}/zig-libtool")
   # macOS fd-limit fix — see llvm-zig/flang-zig build.sh.
   ulimit -n 65536 2>/dev/null || ulimit -n 10240 2>/dev/null || ulimit -n 4096 2>/dev/null || true
 fi

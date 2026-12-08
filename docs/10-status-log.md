@@ -271,7 +271,10 @@ build strings, linux-64, compared member by member):
   every link of the same objects (gamma test: `SOURCE_DATE_EPOCH`, `-g0`,
   `-Wl,--build-id=none` and `-Wl,/Brepro` do not help; `--no-insert-timestamp`
   and `/timestamp:` are "unsupported linker arg"); with `-s` two links are
-  the same bytes. `zig-shim.zig` passes `-s` on Windows link lines (cc/c++
+  the same bytes. libs-zig-pixi's audit (same day, independently) found the
+  cause: zig writes a .pdb next to the executable and hashes it into the
+  COFF time, the CodeView GUID and the REPRO debug entry; their zig-toolchain
+  build 4 adds `-s` to Windows exe and DLL links too (their decision D233). `zig-shim.zig` passes `-s` on Windows link lines (cc/c++
   without -c/-S/-E/-M/-MM/-fsyntax-only, target_platform win-*). Also
   kappa's GPU added `__cuda` / `__cuda_arch` virtual packages to the
   rendered recipe: the normalizer drops those lines.
@@ -288,6 +291,15 @@ build strings, linux-64, compared member by member):
      archives already matched). The `zig-ar` shim appends `D` to ar's
      operation word, `zig-ranlib` passes `-D`, on every platform (gamma test:
      two Darwin-format archives 2 s apart identical).
+  **Third macOS round (c6892d4):** binaries now identical between omicron
+  and CI; 659 llvm-zig files still differed, all static libraries, still
+  with real mtimes and uids (502/501) in the member headers: the zig-ar `D`
+  never ran. `llvm/CMakeLists.txt` includes `UseLibtool.cmake` when host and
+  target are both Apple, which makes every static library with `xcrun
+  libtool -static` instead of CMAKE_AR. New `zig-libtool` shim (all four
+  build.sh; `-static`/`-no_warning_for_no_symbols` ignored, `-V` answered,
+  then `zig ar qcsD --format=darwin`), passed as `-DCMAKE_LIBTOOL` on osx.
+  gamma test: two archives 2 s apart identical, mtime 0 and uid 0.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

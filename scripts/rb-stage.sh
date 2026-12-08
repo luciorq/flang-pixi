@@ -54,10 +54,11 @@ python "$root/scripts/check-macho-relocatable.py" $built
 # enters the channel, so later stages record canonical dependency hashes.
 # The output dir and the local channel both map to /rb-out: CI uses one
 # directory for both, and the packages must match across the two.
-# The epoch: SOURCE_DATE_EPOCH if set, else the commit time of HEAD. Python
-# from the locked env (pixi run), so the zstd library version is pinned.
-epoch="${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct 2>/dev/null || true)}"
-[[ "$epoch" =~ ^[0-9]+$ ]] || { echo "rb-stage: set SOURCE_DATE_EPOCH (no git checkout to take the commit time from)" >&2; exit 1; }
+# The epoch: SOURCE_DATE_EPOCH if set, else the release's fixed
+# `source_date_epoch` in scripts/build-alignment.json. Python from the locked
+# env (pixi run), so the zstd library version is pinned.
+epoch="${SOURCE_DATE_EPOCH:-$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_date_epoch"])' "$root/scripts/build-alignment.json")}"
+[[ "$epoch" =~ ^[0-9]+$ ]] || { echo "rb-stage: no epoch (SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json)" >&2; exit 1; }
 # shellcheck disable=SC2086
 python "$root/scripts/canonicalize-conda.py" --epoch "$epoch" \
   --map "$out=/rb-out" --map "$root/channel=/rb-out" $built

@@ -252,6 +252,18 @@ build strings, linux-64, compared member by member):
   concurrency group was workflow + ref with `cancel-in-progress`. omega's and
   kappa's 3d31099 chains were stopped (kappa lock released). The group is now
   per run for dispatches (`github.run_id`) and per ref only for PR checks.
+  **Tripwire caught the first unrelinked osx build** (omicron, a079456):
+  126 llvm-zig binaries kept `LC_RPATH <build dir>/host_env_placehold…/lib`.
+  The recipes set `-Wl,-rpath,${PREFIX}/lib` and `CMAKE_INSTALL_RPATH=
+  ${PREFIX}/lib` on osx; rattler-build's relinking used to turn that into
+  `@loader_path/…`. Now all four write `@loader_path/../lib` themselves
+  (LLVM's own Apple default).
+  **Fixed epoch per release:** the timestamp is no longer the commit time
+  (every docs or workflow commit moved it, so local checks had to wait for
+  a push). `scripts/build-alignment.json` `source_date_epoch` (1796688000,
+  2026-12-08T00:00Z) is read by rb-stage.sh / .bat and the CI stage action
+  unless SOURCE_DATE_EPOCH is set; an uncommitted tree built locally and the
+  committed tree built by CI now give the same bytes.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

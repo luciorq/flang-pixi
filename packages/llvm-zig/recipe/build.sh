@@ -284,8 +284,12 @@ if [[ "${target_platform}" == osx-* ]]; then
 
   sed -i.bak "s/NOT APPLE AND ARG_SONAME/ARG_SONAME/g" llvm/cmake/modules/AddLLVM.cmake
   sed -i.bak "s/NOT APPLE AND NOT ARG_SONAME/NOT ARG_SONAME/g" llvm/cmake/modules/AddLLVM.cmake
-  export LDFLAGS="-Wl,-rpath,${PREFIX}/lib"
-  CMAKE_EXTRA+=("-DCMAKE_INSTALL_RPATH=${PREFIX}/lib")
+  # Relative rpath (docs/10 2026-12-08): the osx packages are not relinked
+  # (binary_relocation: false, for reproducible signatures), so nothing would
+  # rewrite an absolute $PREFIX/lib; @loader_path/../lib is LLVM's own Apple
+  # default and what rattler-build's relinking used to produce.
+  export LDFLAGS="-Wl,-rpath,@loader_path/../lib"
+  CMAKE_EXTRA+=("-DCMAKE_INSTALL_RPATH=@loader_path/../lib")
 
   # dsymutil needs Apple's CoreFoundation framework headers, and zig's clang
   # does not add SDK framework search paths (frameworks are largely outside

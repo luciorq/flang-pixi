@@ -49,8 +49,8 @@ if errorlevel 1 exit /b 1
 REM Reproducible packages (rb-stage.sh has the reason, docs/10 2026-12-07):
 REM fixed timestamps and paths before the package enters the channel.
 set "EPOCH=%SOURCE_DATE_EPOCH%"
-if "!EPOCH!"=="" for /f %%E in ('git -C "%ROOT%" log -1 --format^=%%ct 2^>nul') do set "EPOCH=%%E"
-if "!EPOCH!"=="" ( echo rb-stage: set SOURCE_DATE_EPOCH ^(no git checkout^) & exit /b 1 )
+if "!EPOCH!"=="" for /f %%E in ('python -c "import json; print(json.load(open(r'%ROOT%\scripts\build-alignment.json'))['source_date_epoch'])"') do set "EPOCH=%%E"
+if "!EPOCH!"=="" ( echo rb-stage: no epoch ^(SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json^) & exit /b 1 )
 python "%ROOT%\scripts\canonicalize-conda.py" --epoch !EPOCH! --map "%RB_OUT%=/rb-out" --map "%ROOT%\channel=/rb-out" "!BUILT!" !BUILT_OMP!
 if errorlevel 1 exit /b 1
 REM re-index the output dir too: rattler-build solves from it (rb-stage.sh)

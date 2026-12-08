@@ -45,7 +45,7 @@ if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
     cat > "${_shims}/zig-${_t}" <<SHIM
 #!/usr/bin/env bash
 # llvm-zig: upstream zig ${_t} shim (docs/19 §6a.3 B)
-cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; args=()
+cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; link=x; args=()
 for a in "\$@"; do
   if (( drop > 0 )); then drop=\$((drop - 1)); continue; fi
   if [[ -n "\$nxt" ]]; then
@@ -56,6 +56,7 @@ for a in "\$@"; do
     -mcpu=*|-march=*) cpu= ;;
     -fuse-ld=lld) lld=x ;;
     -dynamiclib|-shared) dylib=x ;;
+    -c|-S|-E|-M|-MM|-fsyntax-only) link= ;;
     # --exclude-libs ALL (MLIR's runtime libs, Linux): zig rejects it; conda's
     # zig dropped it (llvm-zig 0 exports ~2,300 LLVM symbols from them), so
     # drop it here too, in all three spellings CMake emits.
@@ -75,6 +76,13 @@ if [[ -n "\$lld" && -n "\$dylib" && "\${ZIG_SHIM_TARGET:-}" == *-macos.* ]]; the
   exec "${_shims}/zig-ld64-dylib" "\${args[@]}"
 fi
 pre=(-fno-sanitize=undefined)
+# Reproducible builds (docs/10 2026-12-07): the build directories, which
+# differ per build, are mapped to fixed paths in __FILE__ and debug info.
+pre+=(-ffile-prefix-map=${SRC_DIR}=/usr/src/llvm-zig -ffile-prefix-map=${PREFIX}=/opt/prefix -ffile-prefix-map=${BUILD_PREFIX}=/opt/build-prefix)
+# Linux link lines: zig compiles glibc's start files itself, outside these
+# flags, and their debug info records the build directory (llvm-zig's
+# libexec utilities carried it, docs/10 2026-12-07); drop debug info at link.
+[[ -n "\$link" && "${target_platform}" == linux-* ]] && pre+=(-Wl,--strip-debug)
 [[ -n "\$cpu" ]] && pre+=("\$cpu")
 [[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
 exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"
@@ -409,6 +417,7 @@ cmake -G Ninja -S llvm -B build \
   -DCMAKE_AR="${ZIG_AR}" \
   -DCMAKE_RANLIB="${ZIG_RANLIB}" \
   -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_APPEND_VC_REV=OFF \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DCMAKE_PREFIX_PATH="${PREFIX}" \
@@ -450,6 +459,13 @@ cmake -G Ninja -S llvm -B build \
 # --- build -------------------------------------------------------------------
 # CPU_COUNT is set by rattler-build. Compile parallelism is fine; it is the
 # *link* steps that blow up memory, and those are throttled above.
+# Reproducible builds (docs/10 2026-12-07): llvm-config compiles in the
+# source and build directories (--src-root / --obj-root, BuildVariables.inc,
+# written at configure time). They differ per build; replace them.
+_bv=build/tools/llvm-config/BuildVariables.inc
+[[ -f "${_bv}" ]] || { echo "ERROR: ${_bv} not generated" >&2; exit 1; }
+sed -i.bak -e "s#${SRC_DIR}/build#/usr/src/llvm-zig/build#g" -e "s#${SRC_DIR}#/usr/src/llvm-zig#g" "${_bv}" && rm -f "${_bv}.bak"
+grep -q "${SRC_DIR}" "${_bv}" && { echo "ERROR: build path left in ${_bv}" >&2; exit 1; }
 cmake --build build -j "${CPU_COUNT}"
 cmake --install build
 

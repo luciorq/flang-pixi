@@ -128,7 +128,9 @@ build:
   # 1: the upstream-zig switch (zig 0.17.1 from ziglang.org, docs/19 §6a;
   #    `next_release` in scripts/build-alignment.json). Local dev builds
   #    carry this number before the release.
-  number: 1
+  # 2 (next release, not yet released): reproducible builds (docs/10
+  #    2026-12-07): -ffile-prefix-map in the zig shims, LLVM_APPEND_VC_REV=OFF.
+  number: 2
   string: zig_${{ hash }}_${{ build_number }}
   script:
     env:

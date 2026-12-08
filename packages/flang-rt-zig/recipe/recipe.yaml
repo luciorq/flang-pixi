@@ -168,7 +168,9 @@ build:
   #    `next_release` in scripts/build-alignment.json). Also ships dllcrt2.o
   #    on Windows (extract-zig-crt.ps1), so `flang -shared` links (docs/10
   #    2026-12-04). Local dev builds carry this number before the release.
-  number: 2
+  # 3 (next release, not yet released): reproducible builds (docs/10
+  #    2026-12-07): -ffile-prefix-map in the zig shims, LLVM_APPEND_VC_REV=OFF.
+  number: 3
 
 outputs:
   # --- the one build: flang-rt + compiler-rt + openmp (build.sh / build.bat) --

@@ -7,7 +7,13 @@
     "flang-rt-zig": 2,
     "llvm-openmp": 2
   },
-  "next_release": {},
+  "next_release": {
+    "lld-zig": 2,
+    "flang-zig": 3,
+    "flang-rt-zig": 3,
+    "llvm-openmp": 3,
+    "llvm-zig": 2
+  },
   "hotfixes": [],
   "retain": {
     "23.1.5": {

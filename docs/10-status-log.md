@@ -92,6 +92,126 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-07 — reproducible builds: flang path backport, prefix maps, no VC revision; flang-zig 3 rebuild is bit-for-bit (branch feat/flang-repro-path)
+
+**Goal (user, 2026-12-07):** reproducible builds of r-zig and of R packages
+built with it, and our own recipes reproducible too. Rattler-build updated to
+0.81.0 for this work (user: "update if needed"; no reproducibility change
+in 0.80.1–0.81.0, the lock pins it exactly, which `rebuild` relies on).
+
+**What made our packages differ** (E6 local vs hosted CI, same recipe, same
+build strings, linux-64, compared member by member):
+- the git revision of the checkout in version strings (`LLD 23.1.5
+  (https://github.com/luciorq/flang-pixi 67574df…)`), CI being a git checkout;
+- absolute build-directory paths through `__FILE__` (libomp's KMP asserts,
+  flang's CHECK), e.g. `…/rattler-build_flang-rt-zig-split_<ts>/work/openmp/…`;
+- archive mtimes and `index.json` timestamp; `about.json` channel URLs.
+
+**Changes (all four recipes):**
+1. `0001-flang-keep-source-path-as-given.patch` (flang-zig): backport of
+   llvm-project 2b36039c6d49 (#212669, main 2026-09-03, LLVM 24); lowering no
+   longer makes the source path absolute, so user objects hold the name as
+   given. Recipe test: the same file compiled in two dirs gives the same
+   object (`cmp` / `fc /b`).
+2. zig shims (unix `build.sh` heredoc and Windows `zig-shim.zig`):
+   `-ffile-prefix-map` for `$SRC_DIR` → `/usr/src/<pkg>`, `$PREFIX` →
+   `/opt/prefix`, `$BUILD_PREFIX` → `/opt/build-prefix` (Windows: both slash
+   spellings). zig cc / c++ 0.17.1 honour it (tested; harmless on link lines).
+3. `-DLLVM_APPEND_VC_REV=OFF` in every CMake configure (sh and bat).
+4. Timestamps: rattler-build stamps archives with the build time but
+   `rattler-build rebuild -p <pkg>` reuses the original timestamp and
+   `SOURCE_DATE_EPOCH` (a trivial recipe: identical). **`rebuild` also
+   reuses the original work directory** (`<out>/bld/rattler-build_<pkg>_<ts>`,
+   from the rendered recipe), so it proves determinism at the same path,
+   not path independence; and `rb-stage.sh` deletes `<out>/bld` at each
+   stage, so a rebuild must not overlap a later stage in the same output dir
+   (the first llvm-zig rebuild failed that way: `$SRC_DIR/llvm` vanished).
+   Path independence is checked separately: the chain built again in another
+   directory, payloads compared file by file.
+5. Linux link lines get `-Wl,--strip-debug` from the shims: zig compiles
+   glibc's start files (`start-2.33.S`, `elf-init-2.33.c`) itself, outside
+   the shim flags, and their DWARF recorded the build directory as comp_dir.
+   llvm-zig's unstripped `libexec/llvm` utilities (count, not, FileCheck, …)
+   differed between two build dirs only by that. (`zig objcopy --strip-debug`
+   is "unimplemented" in 0.17.1.)
+6. llvm-config compiles in LLVM_SRC_ROOT / LLVM_OBJ_ROOT (`--src-root`,
+   `--obj-root`; `BuildVariables.inc`, written at configure time): build.sh
+   rewrites them to `/usr/src/llvm-zig[/build]` before building and fails if
+   a build path is left.
+7. flang's compile-job cap (`flang_parallel_compile_jobs`, "2") was a
+   variant, so it entered the build-string hash, and rattler-build does not
+   pass an exported FLANG_PARALLEL_COMPILE_JOBS into the build: on omega
+   (104 cores, 91 GB) flang compiled 2 files at a time (load ~6). Now
+   build.sh / build.bat derive it at configure time: one job per 4 GB free,
+   2..CPU_COUNT (16 GB CI runners stay at 2-3). Output does not depend on it.
+8. **Byte-identical packages** (user: "Can we make it deterministic?"):
+   rattler-build 0.81 takes the build time from the clock (`src/lib.rs`
+   `Timestamp::now()`, no option; rattler-build PR #2323 `--timestamp` open
+   since 2026-03) and writes local provenance (build dirs, channel URLs,
+   dependency url/channel/timestamps) into `about.json` and
+   `rendered_recipe.yaml`. New `scripts/canonicalize-conda.py`, run by
+   rb-stage.sh/.bat after each build and BEFORE the package enters the local
+   channel (so the next stage records canonical dependency hashes): member
+   mtimes and `index.json` timestamp → the epoch (`SOURCE_DATE_EPOCH`, else
+   HEAD's commit time); the output dir → `/rb-out`, the channel dir →
+   `/local-channel` (Windows: three path spellings); the build-dir time
+   suffix and the `_placehold` padding (its length follows the build path)
+   normalized; zip entries with fixed dates; tar.zst recompressed at zstd 19
+   with fixed parameters. Payload files and `paths.json` are untouched.
+   Python 3.14+ from the LOCKED default env (pixi.toml `python >=3.14`,
+   lock: python 3.15.2, zstd 1.6.0), so the compressor is pinned too.
+   Trade-offs: the provenance paths in the rendered recipe become
+   placeholders; packaging takes ~5.5 min more for llvm-zig (830 MB → 714 MB
+   with level 19); the `index.json` timestamp no longer orders rebuilds with
+   the same build number (we never reuse one).
+   First test: the two independent llvm-zig 2 builds (rc, rc2-other-dir)
+   normalized post hoc: **byte-identical**, sha256 `78a673f6…`.
+   Found on the way: (a) rattler-build solves from its output dir too, whose
+   index kept the pre-canonical hashes ("hash mismatch" at the next stage) →
+   rb-stage re-indexes it (`rattler-index fs "$out" --force`); (b) the
+   rendered recipe's `staging_library_name_map.library_to_package` (a hash
+   map) comes out in a different order each run → sorted; (c) multi-output
+   build dirs are `rattler-build_<name>-split_<secs>` (no hash) → the time
+   suffix rule is generic. (b) is a rattler-build nondeterminism worth an
+   upstream report (the user decides).
+9. Numbers (next release): llvm-zig 2, lld-zig 2, flang-zig 3 (`lld_build`
+   2), flang-rt-zig / llvm-openmp 3; `next_release` in build-alignment.json.
+
+**Results (omega, linux-64):**
+- flang-zig 3 (against E6 llvm-zig 1 / lld-zig 1) built, tests passed
+  (including the two-directory object test); `rattler-build rebuild`: **SHA256
+  match, bit-for-bit identical** (`b764b721…`), at the original path (see 4).
+- r-zig-pixi (just-works lane, F71): mvtnorm built by R CMD INSTALL at two
+  paths with flang-zig 3 gives the same tarball and the same mvtnorm.so
+  (string `mvt.f`); with flang-zig 0 they differed. Their count: 144 of 148
+  CRAN packages path-independent on linux with this flang and two R changes.
+  R's Fortran compiles use `-O2`, no `-g`, and relative names (120 of 120).
+- First two-directory chain (before 5-7): lld-zig 2 payload identical
+  (only index.json timestamp, about.json channel URL and rendered recipe
+  differ); llvm-zig 2: 6,629 of 6,646 files identical, the rest were the
+  utilities of 5 and llvm-config of 6.
+- **Whole chain, byte-identical (2026-12-07, omega, linux-64):** built
+  independently in `~/flang-pixi-scratch/rc` and `rc2-other-dir`, each stage
+  normalized by rb-stage before the next consumed it (flang-rt-zig /
+  llvm-openmp re-normalized after fix (b)/(c); the script is idempotent),
+  every recipe test passing on the normalized dependencies. All five
+  `.conda` files are the same bytes in both directories:
+  llvm-zig 2 `7713bd9e…`, lld-zig 2 `5202ee55…`, flang-zig 3 `00ea5ba4…`,
+  flang-rt-zig 3 `2eadfdb0…`, llvm-openmp 3 `69e4fe62…`
+  (SOURCE_DATE_EPOCH=1796601600). The whole chain took ~42 min per
+  directory at CPU_COUNT=12 (flang ~13 min; was ~60 at the old -j2 cap);
+  peak single compile 4.1 GB (flang lib/Lower OpenMP.cpp), free memory never
+  under ~38 GB with both chains running.
+- Earlier whole-chain runs (before 5-7): built in
+  `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
+  (running); then `rebuild` of each rc package, and a file-by-file compare of
+  rc vs rc2.
+
+**Not covered yet:** macOS, Windows, `-g` (flang has no
+`-fdebug-prefix-map`; DWARF comp_dir is the cwd), absolute source names.
+
+---
+
 ## 2026-12-07 — flang embeds the absolute source path in objects (reproducibility; r-zig F64 (6)); no option, workaround via a fixed logical cwd
 
 **Asked by** r-zig-pixi's just-works lane (mvtnorm.so differed between two

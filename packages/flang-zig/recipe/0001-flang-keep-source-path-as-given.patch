@@ -1,0 +1,76 @@
+From 2b36039c6d49 (llvm/llvm-project #212669, main 2026-09-03), backported to 23.1.5:
+[flang] Remove directory path from compiler remarks.
+Its Bridge.cpp hunk stops lowering from making source paths absolute, so the
+runtime source-location strings (_QQclX...) no longer embed the build directory.
+Only flang/lib/ hunks kept (release notes and test dropped).
+
+diff --git a/flang/lib/Frontend/TextDiagnosticPrinter.cpp b/flang/lib/Frontend/TextDiagnosticPrinter.cpp
+index 33d54d9ad0b9c5..9b5f939611b255 100644
+--- a/flang/lib/Frontend/TextDiagnosticPrinter.cpp
++++ b/flang/lib/Frontend/TextDiagnosticPrinter.cpp
+@@ -21,7 +21,6 @@
+ #include "llvm/ADT/SmallVector.h"
+ #include "llvm/ADT/StringRef.h"
+ #include "llvm/Support/ErrorHandling.h"
+-#include "llvm/Support/Path.h"
+ #include "llvm/Support/raw_ostream.h"
+ 
+ using namespace Fortran::frontend;
+@@ -55,10 +54,11 @@ static void printRemarkOption(llvm::raw_ostream &os,
+ 
+ // For remarks only, if we are receiving a message of this format
+ // [file location with line and column];;[path to file];;[the remark message]
+-// then print the absolute file path, line and column number.
++// then print the file path (as given on the command line), line and column
++// number.
+ void TextDiagnosticPrinter::printLocForRemarks(
+     llvm::raw_svector_ostream &diagMessageStream, llvm::StringRef &diagMsg) {
+-  // split incoming string to get the absolute path and filename in the
++  // split incoming string to get the location and filename in the
+   // case we are receiving optimization remarks from BackendRemarkConsumer
+   diagMsg = diagMessageStream.str();
+   llvm::StringRef delimiter = ";;";
+@@ -73,19 +73,20 @@ void TextDiagnosticPrinter::printLocForRemarks(
+   // tokens will always be of size 2 in the case of optimization
+   // remark message received
+   if (tokens.size() == 2) {
+-    // Extract absolute path
+-    llvm::SmallString<128> absPath = llvm::sys::path::relative_path(tokens[1]);
+-    llvm::sys::path::remove_filename(absPath);
+-    // Add the last separator before the file name
+-    llvm::sys::path::append(absPath, llvm::sys::path::get_separator());
+-    llvm::sys::path::make_preferred(absPath);
++    // tokens[0] has the form [base file name]:[line]:[column] and tokens[1] is
++    // the full path to the file. Display the full path (as presented on the
++    // command line) with the line and column, matching Clang: relative paths
++    // (e.g. ../vec.f90, dir/vec.f90) stay relative, and absolute paths are
++    // shown in full. The ":[line]:[column]" suffix is taken from tokens[0].
++    llvm::StringRef path = tokens[1];
++    llvm::StringRef lineAndColumn = tokens[0].substr(tokens[0].find(':'));
+ 
+     // Used for changing only the bold attribute
+     if (diagOpts.showColors(os.has_colors()))
+       os.changeColor(llvm::raw_ostream::SAVEDCOLOR, true);
+ 
+-    // Print path, file name, line and column
+-    os << absPath << tokens[0] << ": ";
++    // Print file path, line and column
++    os << path << lineAndColumn << ": ";
+   }
+ }
+ 
+diff --git a/flang/lib/Lower/Bridge.cpp b/flang/lib/Lower/Bridge.cpp
+index e3d27b7bdc22c3..8e33239be0f8b4 100644
+--- a/flang/lib/Lower/Bridge.cpp
++++ b/flang/lib/Lower/Bridge.cpp
+@@ -1161,7 +1161,9 @@ class FirConverter : public Fortran::lower::AbstractConverter {
+   static mlir::Location genLocation(Fortran::parser::SourcePosition pos,
+                                     mlir::MLIRContext &ctx) {
+     llvm::SmallString<256> path(*pos.path);
+-    llvm::sys::fs::make_absolute(path);
++    // Preserve the file path as it was presented on the command line (matching
++    // Clang): relative paths stay relative and absolute paths stay absolute.
++    // Only normalize '.' components; do not force the path to be absolute.
+     llvm::sys::path::remove_dots(path);
+     return mlir::FileLineColLoc::get(&ctx, path.str(), pos.line, pos.column);
+   }

@@ -45,6 +45,22 @@ built=$(ls -t "$out/$target"/${pkg}-*.conda | head -1)
 [[ "$pkg" == flang-rt-zig ]] && built="$built $(ls -t "$out/$target"/llvm-openmp-[0-9]*.conda | head -1)"
 # shellcheck disable=SC2086
 pixi exec --spec "python>=3.14" --spec pyyaml python "$root/scripts/check-stdlib-floor.py" "$root/packages/$pkg/recipe/variants.yaml" $built
+# Reproducible packages (docs/10 2026-12-07): rewrite the per-build
+# provenance (timestamps, local paths) to fixed values BEFORE the package
+# enters the channel, so later stages record canonical dependency hashes.
+# The output dir and the local channel both map to /rb-out: CI uses one
+# directory for both, and the packages must match across the two.
+# The epoch: SOURCE_DATE_EPOCH if set, else the commit time of HEAD. Python
+# from the locked env (pixi run), so the zstd library version is pinned.
+epoch="${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct 2>/dev/null || true)}"
+[[ "$epoch" =~ ^[0-9]+$ ]] || { echo "rb-stage: set SOURCE_DATE_EPOCH (no git checkout to take the commit time from)" >&2; exit 1; }
+# shellcheck disable=SC2086
+python "$root/scripts/canonicalize-conda.py" --epoch "$epoch" \
+  --map "$out=/rb-out" --map "$root/channel=/rb-out" $built
+# rattler-build also solves from its output dir as a channel: its index still
+# holds the pre-canonical hashes, so re-index it (a stale entry failed the
+# next stage with "hash mismatch", 2026-12-07).
+pixi exec rattler-index fs "$out" --force
 pixi exec --spec "python>=3.14" python "$root/scripts/publish-crossbuilt.py" "$out/$target" "$root/channel/$target"
 # Keep src_cache: it holds the ~200 MB LLVM tarball every stage re-fetches
 # otherwise (a transient GitHub error killed an omicron chain at stage 2 on

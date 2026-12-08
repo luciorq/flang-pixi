@@ -89,6 +89,22 @@ runs:
         pixi exec --spec "python>=3.14" --spec pyyaml python scripts/check-stdlib-floor.py \
           packages/${{ inputs.package }}/recipe/variants.yaml $built
 
+    - name: canonicalize (reproducible packages, docs/10 2026-12-07)
+      shell: bash
+      run: |
+        set -euo pipefail
+        built=$(ls -t "$OUT/${{ inputs.target }}"/${{ inputs.package }}-*.conda | head -1)
+        if [[ "${{ inputs.package }}" == flang-rt-zig ]]; then
+          built="$built $(ls -t "$OUT/${{ inputs.target }}"/llvm-openmp-[0-9]*.conda | head -1)"
+        fi
+        # same fixed values as scripts/rb-stage.sh: epoch = HEAD's commit
+        # time, the output dir (here also the channel) -> /rb-out
+        epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
+        dir="$(pwd)/$OUT"; [[ "$RUNNER_OS" == Windows ]] && dir="$(cygpath -w "$dir")"
+        # shellcheck disable=SC2086
+        pixi run python scripts/canonicalize-conda.py --epoch "$epoch" --map "$dir=/rb-out" $built
+        pixi exec rattler-index fs "$OUT" --force
+
     - name: drop work trees before upload
       if: always()
       shell: bash

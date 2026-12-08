@@ -44,6 +44,16 @@ set "BUILT_OMP="
 if "%PKG%"=="flang-rt-zig" for /f "delims=" %%F in ('dir /b /o-d "%RB_OUT%\%TARGET%\llvm-openmp-2*.conda"') do if not defined BUILT_OMP set "BUILT_OMP="%RB_OUT%\%TARGET%\%%F""
 pixi exec --spec "python>=3.14" --spec pyyaml python "%ROOT%\scripts\check-stdlib-floor.py" "%ROOT%\packages\%PKG%\recipe\variants.yaml" "!BUILT!" !BUILT_OMP!
 if errorlevel 1 exit /b 1
+REM Reproducible packages (rb-stage.sh has the reason, docs/10 2026-12-07):
+REM fixed timestamps and paths before the package enters the channel.
+set "EPOCH=%SOURCE_DATE_EPOCH%"
+if "!EPOCH!"=="" for /f %%E in ('git -C "%ROOT%" log -1 --format^=%%ct 2^>nul') do set "EPOCH=%%E"
+if "!EPOCH!"=="" ( echo rb-stage: set SOURCE_DATE_EPOCH ^(no git checkout^) & exit /b 1 )
+python "%ROOT%\scripts\canonicalize-conda.py" --epoch !EPOCH! --map "%RB_OUT%=/rb-out" --map "%ROOT%\channel=/rb-out" "!BUILT!" !BUILT_OMP!
+if errorlevel 1 exit /b 1
+REM re-index the output dir too: rattler-build solves from it (rb-stage.sh)
+pixi exec rattler-index fs "%RB_OUT%" --force
+if errorlevel 1 exit /b 1
 pixi exec --spec "python>=3.14" python "%ROOT%\scripts\publish-crossbuilt.py" "%RB_OUT%\%TARGET%" "%ROOT%\channel\%TARGET%"
 if errorlevel 1 exit /b 1
 rmdir /s /q "%RB_OUT%\bld" 2>nul

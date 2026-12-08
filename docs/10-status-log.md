@@ -247,6 +247,11 @@ build strings, linux-64, compared member by member):
   `@loader_path`, `@executable_path`, `/usr/lib/` or `/System/Library/`
   (CI's relinked osx-arm64 llvm-zig: 126 Mach-O files OK). The built-in
   signer setting is removed.
+  **Lost run (same day):** the macOS-only dispatch (48050654662, 96d19b2)
+  cancelled the six-target run on 3d31099 (48043161716): `build.yml`'s
+  concurrency group was workflow + ref with `cancel-in-progress`. omega's and
+  kappa's 3d31099 chains were stopped (kappa lock released). The group is now
+  per run for dispatches (`github.run_id`) and per ref only for PR checks.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

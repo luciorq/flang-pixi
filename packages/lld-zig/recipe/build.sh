@@ -79,6 +79,11 @@ pre+=(-ffile-prefix-map=${SRC_DIR}=/usr/src/lld-zig -ffile-prefix-map=${PREFIX}=
 # objects' absolute paths), so it followed the build directory even though
 # the binaries are stripped later (omicron vs CI, 2026-12-08). -S: no debug map.
 [[ -n "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Wl,-S)
+# macOS compile lines: CMake passes -isysroot <host SDK> on Apple hosts, and
+# clang then writes the host SDK's version into every object's
+# LC_BUILD_VERSION (26.4 on omicron, 15.5 on the CI runner: the static
+# libraries differed, 2026-12-08). Pin it to the deployment target.
+[[ -z "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Xclang -target-sdk-version=${MACOSX_DEPLOYMENT_TARGET:-11.0})
 [[ -n "\$cpu" ]] && pre+=("\$cpu")
 [[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
 exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"

@@ -14,6 +14,7 @@
 //!     unoptimized compiles; rzig and libs-zig-pixi's zig-toolchain do the same),
 //!     so a later -fsanitize= from the caller still wins.
 //!   - "-s" on Windows link lines (reproducible PE timestamps / debug GUID);
+//!   - "-Xclang -object-file-name=<-o basename>" on Windows compile lines;
 //!   - "-ffile-prefix-map=<dir>=<fixed>" for $SRC_DIR (-> /usr/src/$PKG_NAME),
 //!     $PREFIX (-> /opt/prefix) and $BUILD_PREFIX (-> /opt/build-prefix), in
 //!     the backslash and the forward-slash spelling: reproducible builds
@@ -70,6 +71,28 @@ pub fn main(init: std.process.Init) !void {
         }
         const tp = init.environ_map.get("target_platform") orelse "";
         if (link and std.mem.startsWith(u8, tp, "win-")) try argv.append(arena, "-s");
+        // Windows compile lines: zig compiles into its cache and keeps that
+        // path (…/.zig-global-cache/tmp/<hash>-x.obj, the hash following the
+        // host's paths) in the object's CodeView S_OBJNAME, even at -g0;
+        // -ffile-prefix-map does not reach it. Name it after the -o
+        // basename instead (docs/10 2026-12-08).
+        if (!link and std.mem.startsWith(u8, tp, "win-")) {
+            var out: ?[]const u8 = null;
+            var i: usize = 1;
+            while (i < args.len) : (i += 1) {
+                const a = args[i];
+                if (std.mem.eql(u8, a, "-o") and i + 1 < args.len) {
+                    out = args[i + 1];
+                } else if (std.mem.startsWith(u8, a, "-o") and a.len > 2) {
+                    out = a[2..];
+                }
+            }
+            if (out) |o| {
+                const b = std.fs.path.basenameWindows(o);
+                try argv.append(arena, "-Xclang");
+                try argv.append(arena, try std.fmt.allocPrint(arena, "-object-file-name={s}", .{b}));
+            }
+        }
     }
     if (is_cc) {
         const pkg = init.environ_map.get("PKG_NAME") orelse "pkg";

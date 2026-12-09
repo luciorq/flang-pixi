@@ -300,6 +300,31 @@ build strings, linux-64, compared member by member):
   build.sh; `-static`/`-no_warning_for_no_symbols` ignored, `-V` answered,
   then `zig ar qcsD --format=darwin`), passed as `-DCMAKE_LIBTOOL` on osx.
   gamma test: two archives 2 s apart identical, mtime 0 and uid 0.
+  **Windows, second round (c6892d4, delta's win2025 VM vs CI windows-2025):**
+  executables now identical except `llvm-config.exe`; 665 llvm-zig files
+  still differed, mostly static libraries:
+  1. every COFF object holds its own path in the CodeView `.debug$S`
+     S_OBJNAME, even at `-g0`: zig compiles into
+     `<SRC_DIR>/.zig-global-cache/tmp/<hash>-x.obj`, the hash following the
+     host's paths. `-ffile-prefix-map` does not remap it; zig rejects
+     `-gno-codeview`; `-gdwarf -g0` keeps it. `-Xclang -object-file-name=<x>`
+     sets it: `zig-shim.zig` passes the `-o` basename on Windows compile
+     lines (gamma test: objects from two dirs with two caches identical).
+  2. `llvm-config.exe`: the BuildVariables.inc rewrite was only in build.sh;
+     build.bat now runs `fix-llvm-config-paths.ps1` (same rewrite, three
+     path spellings, fails if a build path is left).
+  The VM chain was restarted on the working tree with both.
+  **Fourth macOS round (87ac4fa):** archive headers now zero (zig-libtool
+  works); 659 llvm-zig static libraries still differed by 2 bytes per
+  object: the SDK version in each object's `LC_BUILD_VERSION` (26.4 on
+  omicron, 15.5 on the CI runner). On Apple hosts CMake passes `-isysroot
+  <host SDK>` (CMAKE_OSX_SYSROOT from xcrun) and clang records that SDK's
+  version; a plain zig compile records none. `-Xclang -target-sdk-version=`
+  overrides it in either argument position (omicron test). The unix shims
+  add `-Xclang -target-sdk-version=${MACOSX_DEPLOYMENT_TARGET}` on osx
+  compile lines. Executables already matched (the linker writes its own).
+  Every recipe edit changes every package (info/recipe holds the recipe
+  directory), so the cross-host proof needs all fixes in one commit.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

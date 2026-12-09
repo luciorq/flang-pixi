@@ -325,6 +325,15 @@ build strings, linux-64, compared member by member):
   compile lines. Executables already matched (the linker writes its own).
   Every recipe edit changes every package (info/recipe holds the recipe
   directory), so the cross-host proof needs all fixes in one commit.
+  **linux-64 across hosts, complete (c6892d4, omega vs CI run 48168015166,
+  epoch from build-alignment.json):** llvm-zig 2 `bcacbd96…`, lld-zig 2
+  `57f7da59…`, flang-zig 3 `34bbb05c…` byte-identical as built.
+  flang-rt-zig 3 and llvm-openmp 3 differed only in the order of the
+  `finalized_cache_dependencies.*.resolved` package list (the same records;
+  rattler-build's solver output order). The normalizer now sorts every
+  `resolved:` list by `fn:`; re-normalized, both are identical too
+  (`ba92b1f8…`, `2839e039…`). **All five linux-64 packages: same bytes from
+  omega and from a GitHub runner.**
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

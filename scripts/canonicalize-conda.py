@@ -51,6 +51,7 @@ def rewrite_text(name, data, epoch, maps):
         t = re.sub(r"host_env_placehold[_placehold]*", "host_env_placehold", t)
         if name.endswith(".yaml"):
             t = sort_unordered_maps(t)
+            t = sort_resolved_lists(t)
             # build-host facts (glibc version, CPU microarchitecture, kernel,
             # macOS / Windows versions) listed as virtual packages: omega and
             # a GitHub runner differed only by these (2026-12-08)
@@ -79,6 +80,42 @@ def sort_unordered_maps(t):
             while i < len(lines) and lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) > ind:
                 block.append(lines[i]); i += 1
             out.extend(sorted(block))
+    return "\n".join(out)
+
+
+def sort_resolved_lists(t):
+    """The solver's `resolved:` package lists (finalized_cache_dependencies of
+    a staging output, flang-rt-zig) come out in a different order per build
+    (omega vs CI, 2026-12-09): sort each list's items by their `fn:`."""
+    lines = t.split("\n"); out = []; i = 0
+    while i < len(lines):
+        out.append(lines[i])
+        m = re.match(r"^(\s*)resolved:\s*$", lines[i])
+        i += 1
+        if not m:
+            continue
+        ind = len(m.group(1))
+        items = []; item_ind = None
+        while i < len(lines):
+            ln = lines[i]
+            lead = len(ln) - len(ln.lstrip())
+            if not ln.strip():
+                break
+            if item_ind is None and ln.lstrip().startswith("- ") and ind <= lead <= ind + 2:
+                item_ind = lead  # items sit at the key's indent or 2 deeper
+            if item_ind is not None and lead == item_ind and ln.lstrip().startswith("- "):
+                items.append([ln]); i += 1; continue
+            if items and lead > item_ind:
+                items[-1].append(ln); i += 1; continue
+            break
+        def key(it):
+            for ln in it:
+                mm = re.match(r"^\s*-?\s*fn: (.*)$", ln)
+                if mm:
+                    return mm.group(1)
+            return "\n".join(it)
+        for it in sorted(items, key=key):
+            out.extend(it)
     return "\n".join(out)
 
 

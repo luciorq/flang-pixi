@@ -468,7 +468,19 @@ cmake -G Ninja -S runtimes -B build \
   -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
   -DCOMPILER_RT_INCLUDE_TESTS=OFF
 
-cmake --build build -j "${CPU_COUNT}"
+# Build jobs: CPU_COUNT, but at most one per 3 GB of free memory (flang
+# compiles of the Fortran runtime take 2-4 GB each; at -j12 they hung a 24 GB
+# Windows VM, docs/10 2026-12-09).
+if [[ -r /proc/meminfo ]]; then
+  _free_kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+else
+  _free_kb=$(( $(sysctl -n hw.memsize) / 1024 / 2 ))
+fi
+RT_JOBS=$(( _free_kb / (3 * 1024 * 1024) ))
+(( RT_JOBS < 2 )) && RT_JOBS=2
+(( RT_JOBS > ${CPU_COUNT:-2} )) && RT_JOBS=${CPU_COUNT:-2}
+echo "flang-rt build jobs: ${RT_JOBS}"
+cmake --build build -j "${RT_JOBS}"
 cmake --install build
 
 # --- libomp: the llvm-openmp output's files (docs/18 §5) ------------------

@@ -19,7 +19,11 @@ case "${ZIG_SHIM_TARGET:-}" in
   *) echo "zig-ld64-dylib: ZIG_SHIM_TARGET=${ZIG_SHIM_TARGET:-} is not a macOS target" >&2; exit 1 ;;
 esac
 floor="${ZIG_SHIM_TARGET#*-macos.}"; floor="${floor%-none}"
-sdkver="$(xcrun --show-sdk-version 2>/dev/null || echo "$floor")"
+# The linked SDK version goes into LC_BUILD_VERSION (and so into the content
+# hash ld64.lld makes the UUID from): the host's xcrun SDK made libomp.dylib
+# differ between omicron (26.4) and the CI runner (15.5), docs/10 2026-12-09.
+# Pin it to the deployment floor, as the compile shims do for objects.
+sdkver="$floor"
 out=(-dylib -arch "$arch" -platform_version macos "$floor" "$sdkver")
 inputs=(); nxt=
 for a in "$@"; do

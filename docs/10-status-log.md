@@ -334,6 +334,43 @@ build strings, linux-64, compared member by member):
   `resolved:` list by `fn:`; re-normalized, both are identical too
   (`ba92b1f8…`, `2839e039…`). **All five linux-64 packages: same bytes from
   omega and from a GitHub runner.**
+  **osx-arm64 across hosts (3660878, omicron vs CI run 48218859231):**
+  llvm-zig: 6,642 of 6,643 files identical, binaries and static libraries
+  included; the one difference was `info/recipe/fix-llvm-config-paths.ps1`
+  with LF (omicron got a tar of the working tree) vs CRLF (CI's checkout;
+  `.gitattributes` has `*.ps1 text eol=crlf`). A staging artifact, not a
+  build difference: local builds must use `git archive <commit>`.
+  **win-64 on delta's win2025 VM:** at CPU_COUNT=12 the guest hung during
+  flang-rt-zig (clock frozen at 04:48, sshd and network silent, QEMU at
+  ~600% with all 24 GB used): flang-rt compiles Fortran with flang.exe at
+  -j CPU_COUNT with no memory cap, 2-4 GB per process. Stopped, reset to
+  golden, rerun at CPU_COUNT=6 (packages lost). Open: give flang-rt's
+  Fortran compiles a free-memory cap like flang-zig's (16 GB CI runners
+  pass at 4 cores, so it bites only on wide, small-RAM hosts).
+  **win-64 across hosts (3660878, delta VM at CPU_COUNT=6 vs CI run
+  48218859231):** llvm-zig: every compiled file identical (6,640 of 6,645
+  members); the VM rebuilt the same bytes as its first, lost run
+  (`f4391f6d…`, at CPU_COUNT 12 and 6). The 5 differing files were recipe
+  copies under `info/recipe/` (build.sh, recipe.yaml, variants.yaml,
+  zig-ld64-dylib.sh, zig-shim.zig), larger on CI by their line counts: GitHub's
+  Windows runners check out with `core.autocrlf=true`, LF -> CRLF for every
+  text file without an `eol` attribute; the VM got `git archive` (LF).
+  `.gitattributes` now pins `* text=auto eol=lf` (bat / ps1 stay CRLF); every
+  file was already stored LF, so no content changes and the recipe
+  directories, hence the packages, stay as in 3660878.
+  **osx-arm64 across hosts (3660878, omicron from `git archive` vs CI run
+  48218859231):** llvm-zig `a53fa7b8…`, lld-zig `595b57b3…`, flang-zig
+  `9f93f430…` byte-identical as built; flang-rt-zig identical after the
+  resolved-list sort (`ed498799…`). llvm-openmp differed only in
+  `lib/libomp.dylib` (the one dylib linked by ld64.lld, zig-ld64-dylib.sh):
+  its `LC_BUILD_VERSION` sdk (26.4 vs 15.5, from `xcrun --show-sdk-version`
+  for `-platform_version`) and so its content-hash LC_UUID.
+  zig-ld64-dylib.sh now passes the deployment floor as the SDK version.
+  flang-rt-zig's build now caps its jobs at one per 3 GB free (build.sh /
+  build.bat), after the VM hang.
+  **Final round needed:** both edits change recipe directories, so the last
+  proof is one commit built on all hosts (omega linux-64, omicron
+  osx-arm64, delta VM win-64 vs one six-target CI run).
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

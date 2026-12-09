@@ -1,3 +1,10 @@
+# Reproducible packages (docs/10 2026-12-09): every package carries its
+# recipe directory (info/recipe), so text files must have the same line endings
+# on every checkout. GitHub's Windows runners check out with core.autocrlf=true,
+# which turned LF into CRLF in build.sh, recipe.yaml, zig-shim.zig, ... and
+# made win-64 packages differ from the same commit built elsewhere. Pin LF;
+# .bat / .ps1 stay CRLF (below; later lines win).
+* text=auto eol=lf
 # SCM syntax highlighting & preventing 3-way merges
 pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
 *.ps1 text eol=crlf

@@ -33,7 +33,15 @@ lulu_guard "rattler-build=$(command -v rattler-build)" "repo=$root/x" "RB_OUT=$o
 rm -rf "$out/bld"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) chan="file:///$(cygpath -m "$root")/channel";; *) chan="file://$root/channel";; esac
 echo "== rattler-build $pkg -> $target (build $host, test=$test, out=$out)"
-rattler-build build \
+# The release's fixed epoch (docs/10 2026-12-08/09): SOURCE_DATE_EPOCH if set,
+# else `source_date_epoch` in scripts/build-alignment.json. Used twice: the
+# solver sees conda-forge as of that moment (--exclude-newer; a build tool's
+# dependency published between two builds made their rendered recipes differ,
+# libcurl 8.23.0 vs 8.24.0, 2026-12-09), and canonicalize-conda.py stamps it.
+epoch="${SOURCE_DATE_EPOCH:-$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_date_epoch"])' "$root/scripts/build-alignment.json")}"
+[[ "$epoch" =~ ^[0-9]+$ ]] || { echo "rb-stage: no epoch (SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json)" >&2; exit 1; }
+exclude_newer=$(python -c 'import datetime,sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$epoch")
+rattler-build build --exclude-newer "$exclude_newer" \
   --recipe "$root/packages/$pkg/recipe/recipe.yaml" \
   --variant-config "$root/packages/$pkg/recipe/variants.yaml" \
   --target-platform "$target" ${bp[@]+"${bp[@]}"} --test "$test" \
@@ -57,8 +65,6 @@ python "$root/scripts/check-macho-relocatable.py" $built
 # The epoch: SOURCE_DATE_EPOCH if set, else the release's fixed
 # `source_date_epoch` in scripts/build-alignment.json. Python from the locked
 # env (pixi run), so the zstd library version is pinned.
-epoch="${SOURCE_DATE_EPOCH:-$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_date_epoch"])' "$root/scripts/build-alignment.json")}"
-[[ "$epoch" =~ ^[0-9]+$ ]] || { echo "rb-stage: no epoch (SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json)" >&2; exit 1; }
 # shellcheck disable=SC2086
 python "$root/scripts/canonicalize-conda.py" --epoch "$epoch" \
   --map "$out=/rb-out" --map "$root/channel=/rb-out" $built

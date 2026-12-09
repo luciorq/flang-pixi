@@ -37,6 +37,10 @@ for a in "$@"; do
     -target|-isysroot|-arch|-include|-isystem|-I|-D|-U|-MF|-MT|-MQ|-x|-Xclang)
       nxt=drop ;;
     -Wl,*) IFS=, read -ra w <<< "${a#-Wl,}"; out+=("${w[@]}") ;;
+    # libSystem and its aliases come from zig's bundled libSystem.tbd below,
+    # not the host SDK: the SDK's tbd version went into LC_LOAD_DYLIB
+    # (1356 on omicron, 1351 on the CI runner, docs/10 2026-12-09).
+    -lSystem|-lc|-lm|-lpthread|-ldl) ;;
     -L*|-l*) out+=("$a") ;;
     -dynamiclib|-shared|-fuse-ld=*) ;;
     -*) ;;  # compile/driver-only flags (-O*, -f*, -W*, -m*, -g*, --target=...)
@@ -57,4 +61,6 @@ if [[ ! -f "$crt" ]]; then
 fi
 # -S: no debug map at all, so the LC_UUID cannot follow input paths (docs/10
 # 2026-12-08, reproducible builds).
-exec "$ZIG_LD64_LLD" -S "${out[@]}" "${inputs[@]}" "$crt" -lSystem
+sys_tbd="$(dirname "$ZIG")/lib/libc/darwin/libSystem.tbd"
+[[ -f "$sys_tbd" ]] || { echo "zig-ld64-dylib: no $sys_tbd" >&2; exit 1; }
+exec "$ZIG_LD64_LLD" -S "${out[@]}" "${inputs[@]}" "$crt" "$sys_tbd"

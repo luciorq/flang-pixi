@@ -371,6 +371,28 @@ build strings, linux-64, compared member by member):
   **Final round needed:** both edits change recipe directories, so the last
   proof is one commit built on all hosts (omega linux-64, omicron
   osx-arm64, delta VM win-64 vs one six-target CI run).
+  **Final round d9d8b0e (CI run 48285866444):** llvm-zig byte-identical on
+  all three platforms (linux-64 `35e342a2…` omega = CI, osx-arm64 `c4b03919…`
+  omicron = CI, win-64 `90628f71…` delta VM = CI: Windows' first full match,
+  after the `.gitattributes` fix). lld-zig differed on linux-64 and win-64,
+  only in `rendered_recipe.yaml`: the build environment's libcurl resolved
+  to 8.23.0 (omega, 11:26 UTC) vs 8.24.0 (CI, hours later): conda-forge
+  published in between; 37 of 38 build-env packages equal, compiled files
+  identical. Fix: every solve uses `--exclude-newer` = the release epoch
+  (`source_date_epoch`, 2026-12-08T00:00:00Z) in rb-stage.sh / .bat and the CI
+  stage action: the solver sees conda-forge as of that moment on every host
+  and at any later time. Our own packages, stamped with that same epoch,
+  still resolve (omega render test: llvm-zig zig_24129aa_2 from the local
+  channel). One more round with this fix is the clean proof.
+  Later in the same CI run: linux-64 flang-zig, flang-rt-zig, llvm-openmp
+  and osx-arm64 lld-zig, flang-zig, flang-rt-zig differed only by that
+  libcurl drift in `rendered_recipe.yaml`. osx-arm64 llvm-openmp's
+  `libomp.dylib` still differed: SDK version now 11.0 on both, but its
+  `LC_LOAD_DYLIB` recorded the host SDK's libSystem (current version 1356 on
+  omicron vs 1351 on the runner), and ld64.lld's content-hash UUID followed.
+  zig-ld64-dylib.sh now drops `-lSystem/-lc/-lm/-lpthread/-ldl` and links
+  zig's bundled `lib/libc/darwin/libSystem.tbd` (the same on every host);
+  validated by an omicron flang-rt-zig rebuild (libomp link + OpenMP tests).
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

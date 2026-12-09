@@ -67,7 +67,10 @@ runs:
         chan="file://$(pwd)/$OUT"
         case "$RUNNER_OS" in Windows) chan="file:///$(cygpath -m "$(pwd)")/$OUT";; esac
         bp=""; [ -n "${{ inputs.build_platform }}" ] && bp="--build-platform ${{ inputs.build_platform }}"
-        pixi run -- rattler-build build \
+        # solver sees conda-forge as of the release epoch (scripts/rb-stage.sh)
+        epoch="${SOURCE_DATE_EPOCH:-$(pixi run python -c 'import json; print(json.load(open("scripts/build-alignment.json"))["source_date_epoch"])')}"
+        exclude_newer=$(pixi run python -c 'import datetime,sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$epoch")
+        pixi run -- rattler-build build --exclude-newer "$exclude_newer" \
           --recipe packages/${{ inputs.package }}/recipe/recipe.yaml \
           --variant-config packages/${{ inputs.package }}/recipe/variants.yaml \
           --target-platform ${{ inputs.target }} $bp \

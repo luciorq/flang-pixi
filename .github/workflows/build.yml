@@ -36,8 +36,11 @@ on:
   pull_request:
     paths: ["packages/**", "scripts/**", "tests/**", "pixi.toml", ".github/workflows/build.yml"]
 
+# A new push to a PR cancels that PR's older check. Dispatched runs never
+# cancel each other: a macOS-only dispatch cancelled a six-target run on the
+# same branch (2026-12-08), so each dispatch gets its own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:

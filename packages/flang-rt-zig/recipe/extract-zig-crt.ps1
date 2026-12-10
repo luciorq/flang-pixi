@@ -26,6 +26,17 @@
 #                              ctor/dtor handling lives in crt2+mingw32 with
 #                              lld; validated by the smoke link)
 #
+# Reproducible output (docs/10 2026-12-10): zig 0.17.1 compiles its Zig-
+# language CRT parts (compiler_rt, zigc) on several threads, and the
+# `__anon_<N>` symbol and section names in them change from run to run, even
+# in the same directory. A single-job `zig build-exe -j1` gives the same bytes
+# in every run and from any directory (omega test, x86_64-windows-gnu). This
+# script builds them that way first and takes compiler_rt.lib and zigc.lib
+# from that build. Each archive is repacked with the bare object name: zig
+# names the member with its cache path (the build directory). The empty
+# crtbegin.o / crtend.o are compiled with -g0 from $work with relative names,
+# so no CodeView record holds a path, a command line or the build time.
+#
 # Requires: ZIG_CC (zig activation), llvm-ar on PATH (llvm-zig host dep).
 # Output dir passed as -DestLib (e.g. %LIBRARY_PREFIX%\x86_64-w64-mingw32\lib).
 param(
@@ -43,6 +54,44 @@ $work = Join-Path $env:TEMP ("zigcrt-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 Set-Content -Path "$work\t.c" -Value @('#include <stdio.h>', 'int main(void){ printf("x\n"); return 0; }')
+
+# Single-job build of the same CRT (see the header): its compiler_rt.lib and
+# zigc.lib replace the ones on the harvest link line below. -fstrip matches
+# the shim's `-s`, so zig uses the same cache entries for the C parts.
+if (-not $env:ZIG) { Write-Error "ZIG unset (build.bat sets it)"; exit 1 }
+Push-Location $work
+& cmd /c "`"$env:ZIG`" build-exe -j1 -target $ZigTarget -lc -fstrip t.c --name t0 --verbose-link > `"$work\pre.txt`" 2>&1"
+Pop-Location
+$preLine = ([IO.File]::ReadAllText("$work\pre.txt") -split "`n" | Where-Object { $_ -match 'lld-link' } | Select-Object -First 1)
+$zigParts = @{}
+foreach ($t in ($preLine -split '\s+' | Where-Object { $_ -match '(^|[\\/])(compiler_rt|zigc)\.lib$' })) {
+    $p = $t
+    if ($p -notmatch '^[A-Za-z]:') { $p = Join-Path $work $p }
+    if (Test-Path $p) { $zigParts[(Split-Path $p -Leaf)] = (Resolve-Path $p).Path }
+}
+if ($zigParts.Count -ne 2) {
+    Write-Host "=== zig build-exe -j1 output ==="
+    Write-Host ([IO.File]::ReadAllText("$work\pre.txt"))
+    Write-Error "single-job zig build: compiler_rt.lib and zigc.lib not both found"; exit 1
+}
+
+# Repack a zig archive with bare member names (zig's names hold the cache
+# path). Members are added in their original order; llvm-ar writes zero
+# dates and ids on Windows.
+function Repack-ZigLib([string]$Lib, [string]$Dest) {
+    $dir = Split-Path $Lib -Parent
+    $names = @(& llvm-ar t $Lib | ForEach-Object { Split-Path ($_.Trim()) -Leaf })
+    if ($LASTEXITCODE -ne 0 -or $names.Count -eq 0) { Write-Error "llvm-ar t $Lib failed"; exit 1 }
+    foreach ($n in $names) {
+        if (-not (Test-Path (Join-Path $dir $n))) { Write-Error "$n (member of $Lib) not next to it"; exit 1 }
+    }
+    Remove-Item $Dest -Force -ErrorAction SilentlyContinue
+    Push-Location $dir
+    & llvm-ar rcsD $Dest @names
+    $rc = $LASTEXITCODE
+    Pop-Location
+    if ($rc -ne 0) { Write-Error "llvm-ar repack of $Lib failed"; exit 1 }
+}
 # Capture via cmd redirect to a file: PS mangles native stderr into wrapped
 # ErrorRecords (Out-String wraps at console width, splitting the long
 # lld-link line and defeating the path regex).
@@ -82,9 +131,9 @@ foreach ($a in $arts) {
         't.lib'            { }
         'crt2.obj'         { Copy-Item $a (Join-Path $DestLib 'crt2.o') -Force }
         'libmingw32.lib'   { Copy-Item $a (Join-Path $DestLib 'libmingw32.a') -Force }
-        'compiler_rt.lib'  { Copy-Item $a (Join-Path $DestLib 'libgcc.a') -Force }
+        'compiler_rt.lib'  { Repack-ZigLib $zigParts['compiler_rt.lib'] (Join-Path $DestLib 'libgcc.a') }
         'ubsan_rt.lib'     { }
-        'zigc.lib'         { $apiSets += $a }
+        'zigc.lib'         { Repack-ZigLib $zigParts['zigc.lib'] "$work\zigc.lib"; $apiSets += "$work\zigc.lib" }
         'api-ms-*.lib'     { $apiSets += $a }
         default            { # system import libs: advapi32.lib -> libadvapi32.a
                              $base = [IO.Path]::GetFileNameWithoutExtension($name)
@@ -139,10 +188,16 @@ foreach ($n in @('libgcc_eh.a', 'libgcc_s.a', 'libmoldname.a', 'libmingwex.a')) 
     if ($LASTEXITCODE -ne 0) { Write-Error "llvm-ar rcs $n failed"; exit 1 }
 }
 
-# Empty objects for crtbegin.o / crtend.o.
+# Empty objects for crtbegin.o / crtend.o: -g0 and relative names from $work,
+# so they hold no path, command line or build time (see the header).
 Set-Content -Path "$work\empty.c" -Value ''
-& $env:ZIG_CC --target=$ZigTarget -c "$work\empty.c" -o (Join-Path $DestLib 'crtbegin.o')
-& $env:ZIG_CC --target=$ZigTarget -c "$work\empty.c" -o (Join-Path $DestLib 'crtend.o')
+Push-Location $work
+foreach ($n in @('crtbegin.o', 'crtend.o')) {
+    & $env:ZIG_CC --target=$ZigTarget -c -g0 empty.c -o $n
+    if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "zig cc $n failed"; exit 1 }
+    Copy-Item $n (Join-Path $DestLib $n) -Force
+}
+Pop-Location
 
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 Write-Host "zig CRT extracted to $DestLib :"

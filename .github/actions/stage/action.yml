@@ -67,7 +67,10 @@ runs:
         chan="file://$(pwd)/$OUT"
         case "$RUNNER_OS" in Windows) chan="file:///$(cygpath -m "$(pwd)")/$OUT";; esac
         bp=""; [ -n "${{ inputs.build_platform }}" ] && bp="--build-platform ${{ inputs.build_platform }}"
-        pixi run -- rattler-build build \
+        # solver sees conda-forge as of the release epoch (scripts/rb-stage.sh)
+        epoch="${SOURCE_DATE_EPOCH:-$(pixi run python -c 'import json; print(json.load(open("scripts/build-alignment.json"))["source_date_epoch"])')}"
+        exclude_newer=$(pixi run python -c 'import datetime,sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$epoch")
+        pixi run -- rattler-build build --exclude-newer "$exclude_newer" \
           --recipe packages/${{ inputs.package }}/recipe/recipe.yaml \
           --variant-config packages/${{ inputs.package }}/recipe/variants.yaml \
           --target-platform ${{ inputs.target }} $bp \
@@ -88,6 +91,25 @@ runs:
         # shellcheck disable=SC2086
         pixi exec --spec "python>=3.14" --spec pyyaml python scripts/check-stdlib-floor.py \
           packages/${{ inputs.package }}/recipe/variants.yaml $built
+
+    - name: canonicalize (reproducible packages, docs/10 2026-12-07)
+      shell: bash
+      run: |
+        set -euo pipefail
+        built=$(ls -t "$OUT/${{ inputs.target }}"/${{ inputs.package }}-*.conda | head -1)
+        if [[ "${{ inputs.package }}" == flang-rt-zig ]]; then
+          built="$built $(ls -t "$OUT/${{ inputs.target }}"/llvm-openmp-[0-9]*.conda | head -1)"
+        fi
+        # same fixed values as scripts/rb-stage.sh: the release's epoch from
+        # build-alignment.json, the output dir (here also the channel) -> /rb-out
+        epoch="${SOURCE_DATE_EPOCH:-$(pixi run python -c 'import json; print(json.load(open("scripts/build-alignment.json"))["source_date_epoch"])')}"
+        # osx packages are not relinked: no absolute Mach-O load paths allowed
+        # shellcheck disable=SC2086
+        pixi run python scripts/check-macho-relocatable.py $built
+        dir="$(pwd)/$OUT"; [[ "$RUNNER_OS" == Windows ]] && dir="$(cygpath -w "$dir")"
+        # shellcheck disable=SC2086
+        pixi run python scripts/canonicalize-conda.py --epoch "$epoch" --map "$dir=/rb-out" $built
+        pixi exec rattler-index fs "$OUT" --force
 
     - name: drop work trees before upload
       if: always()

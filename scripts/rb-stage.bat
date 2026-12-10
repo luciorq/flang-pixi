@@ -34,7 +34,11 @@ REM (2026-10-07: 20 GB of a failed win-arm64 attempt filled kappa's disk).
 rmdir /s /q "%RB_OUT%\bld" 2>nul
 set "CHAN=file:///%ROOT:\=/%/channel"
 echo == rattler-build %PKG% -^> %TARGET% (build %HOST%, test=!TEST!, out=%RB_OUT%)
-rattler-build build --recipe "%ROOT%\packages\%PKG%\recipe\recipe.yaml" --variant-config "%ROOT%\packages\%PKG%\recipe\variants.yaml" --target-platform %TARGET% !BP! --test !TEST! -c "%CHAN%" -c conda-forge --output-dir "%RB_OUT%" !EXTRA!
+REM The release epoch: --exclude-newer for the solver and the canonical stamp (rb-stage.sh has the reason)
+set "EPOCH=%SOURCE_DATE_EPOCH%"
+if "!EPOCH!"=="" for /f %%E in ('python -c "import json; print(json.load(open(r'%ROOT%\scripts\build-alignment.json'))['source_date_epoch'])"') do set "EPOCH=%%E"
+for /f %%T in ('python -c "import datetime; print(datetime.datetime.fromtimestamp(int('!EPOCH!'), datetime.UTC).strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ'))"') do set "EXCLUDE_NEWER=%%T"
+rattler-build build --exclude-newer !EXCLUDE_NEWER! --recipe "%ROOT%\packages\%PKG%\recipe\recipe.yaml" --variant-config "%ROOT%\packages\%PKG%\recipe\variants.yaml" --target-platform %TARGET% !BP! --test !TEST! -c "%CHAN%" -c conda-forge --output-dir "%RB_OUT%" !EXTRA!
 if errorlevel 1 exit /b 1
 REM tripwire: no C-stdlib floor above the recipe's c_stdlib_version
 for /f "delims=" %%F in ('dir /b /o-d "%RB_OUT%\%TARGET%\%PKG%-*.conda"') do ( set "BUILT=%RB_OUT%\%TARGET%\%%F" & goto :gotbuilt )
@@ -43,6 +47,16 @@ REM flang-rt-zig's recipe has a second output since 23.1.5 build 0: libomp.
 set "BUILT_OMP="
 if "%PKG%"=="flang-rt-zig" for /f "delims=" %%F in ('dir /b /o-d "%RB_OUT%\%TARGET%\llvm-openmp-2*.conda"') do if not defined BUILT_OMP set "BUILT_OMP="%RB_OUT%\%TARGET%\%%F""
 pixi exec --spec "python>=3.14" --spec pyyaml python "%ROOT%\scripts\check-stdlib-floor.py" "%ROOT%\packages\%PKG%\recipe\variants.yaml" "!BUILT!" !BUILT_OMP!
+if errorlevel 1 exit /b 1
+python "%ROOT%\scripts\check-macho-relocatable.py" "!BUILT!" !BUILT_OMP!
+if errorlevel 1 exit /b 1
+REM Reproducible packages (rb-stage.sh has the reason, docs/10 2026-12-07):
+REM fixed timestamps and paths before the package enters the channel.
+if "!EPOCH!"=="" ( echo rb-stage: no epoch ^(SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json^) & exit /b 1 )
+python "%ROOT%\scripts\canonicalize-conda.py" --epoch !EPOCH! --map "%RB_OUT%=/rb-out" --map "%ROOT%\channel=/rb-out" "!BUILT!" !BUILT_OMP!
+if errorlevel 1 exit /b 1
+REM re-index the output dir too: rattler-build solves from it (rb-stage.sh)
+pixi exec rattler-index fs "%RB_OUT%" --force
 if errorlevel 1 exit /b 1
 pixi exec --spec "python>=3.14" python "%ROOT%\scripts\publish-crossbuilt.py" "%RB_OUT%\%TARGET%" "%ROOT%\channel\%TARGET%"
 if errorlevel 1 exit /b 1

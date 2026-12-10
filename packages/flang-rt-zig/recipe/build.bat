@@ -143,6 +143,7 @@ cmake -G Ninja -S runtimes -B build %WIN_ABI_ARGS% %CROSS_ARGS% ^
   -DCMAKE_Fortran_COMPILER="%FLANG_BIN_CMAKE%" ^
   -DCMAKE_Fortran_COMPILER_WORKS=yes ^
   -DCMAKE_BUILD_TYPE=Release ^
+  -DLLVM_APPEND_VC_REV=OFF ^
   -DCMAKE_INSTALL_PREFIX="%LIBRARY_PREFIX%" ^
   -DCMAKE_PREFIX_PATH="%LIBRARY_PREFIX%" ^
   -DCMAKE_CXX_STANDARD=17 ^
@@ -167,7 +168,13 @@ cmake -G Ninja -S runtimes -B build %WIN_ABI_ARGS% %CROSS_ARGS% ^
   -DFLANG_RT_INCLUDE_TESTS=OFF
 if %ERRORLEVEL% neq 0 exit /b 1
 
-cmake --build build -j %CPU_COUNT%
+REM Build jobs: CPU_COUNT, at most one per 3 GB of free memory (build.sh has
+REM the reason: -j12 hung a 24 GB Windows VM, docs/10 2026-12-09).
+set "RT_JOBS="
+for /f %%J in ('powershell -NoProfile -Command "[math]::Max(2,[math]::Min(%CPU_COUNT%,[math]::Floor((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/3145728)))"') do set "RT_JOBS=%%J"
+if not defined RT_JOBS set "RT_JOBS=2"
+echo flang-rt build jobs: %RT_JOBS%
+cmake --build build -j %RT_JOBS%
 if %ERRORLEVEL% neq 0 exit /b 1
 
 cmake --install build

@@ -61,5 +61,10 @@ c_stdlib_version:
 # OOM-killed 80-minute build.
 #
 # See docs/09-risks-and-open-questions.md, R2.
-flang_parallel_compile_jobs:
-  - "2"
+#
+# No longer a variant (2026-12-07): as a variant it entered the build-string
+# hash, so raising it on a big host gave another build string, and
+# rattler-build does not pass an exported FLANG_PARALLEL_COMPILE_JOBS into the
+# build. build.sh / build.bat now derive it from free memory at configure
+# time: one job per 4 GB available, at least 2, at most CPU_COUNT (16 GB CI
+# runners: 2-3; omega, 91 GB: ~19). Parallelism does not change the output.

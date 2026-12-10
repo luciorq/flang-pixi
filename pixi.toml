@@ -26,8 +26,8 @@ preview = ["pixi-build"]
 # of truth for binary dependencies when using pixi-build-rattler-build).
 # ---------------------------------------------------------------------------
 [dependencies]
-rattler-build = ">=0.80"
-python = ">=3.12"
+rattler-build = ">=0.81"
+python = ">=3.14"
 
 # ---------------------------------------------------------------------------
 # `zig-probe` env: stage 0. A minimal environment holding just the conda-forge

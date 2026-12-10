@@ -201,6 +201,7 @@ cmake -G Ninja -S llvm -B build %WIN_ABI_ARGS% %CROSS_ARGS% ^
   -DCMAKE_RANLIB="%ZIG_RANLIB_CMAKE%" ^
   -DCMAKE_RC_COMPILER="%ZIG_RC_CMAKE%" ^
   -DCMAKE_BUILD_TYPE=Release ^
+  -DLLVM_APPEND_VC_REV=OFF ^
   -DCMAKE_INSTALL_PREFIX="%LIBRARY_PREFIX%" ^
   -DCMAKE_PREFIX_PATH="%LIBRARY_PREFIX%" ^
   -DCMAKE_CXX_STANDARD=17 ^
@@ -233,6 +234,9 @@ cmake -G Ninja -S llvm -B build %WIN_ABI_ARGS% %CROSS_ARGS% ^
   -DLLVM_HAS_LOGF128=OFF
 if %ERRORLEVEL% neq 0 exit /b 1
 
+REM Reproducible builds: llvm-config's compiled-in build paths (build.sh has the reason)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%RECIPE_DIR%\fix-llvm-config-paths.ps1"
+if %ERRORLEVEL% neq 0 exit /b 1
 cmake --build build -j %CPU_COUNT%
 if %ERRORLEVEL% neq 0 exit /b 1
 

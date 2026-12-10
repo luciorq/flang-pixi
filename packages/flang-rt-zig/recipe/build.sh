@@ -39,7 +39,7 @@ if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
     cat > "${_shims}/zig-${_t}" <<SHIM
 #!/usr/bin/env bash
 # flang-rt-zig: upstream zig ${_t} shim (docs/19 §6a.3 B)
-cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; args=()
+cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; link=x; args=()
 for a in "\$@"; do
   if (( drop > 0 )); then drop=\$((drop - 1)); continue; fi
   if [[ -n "\$nxt" ]]; then
@@ -50,6 +50,7 @@ for a in "\$@"; do
     -mcpu=*|-march=*) cpu= ;;
     -fuse-ld=lld) lld=x ;;
     -dynamiclib|-shared) dylib=x ;;
+    -c|-S|-E|-M|-MM|-fsyntax-only) link= ;;
     # --exclude-libs ALL (MLIR's runtime libs, Linux): zig rejects it; conda's
     # zig dropped it (llvm-zig 0 exports ~2,300 LLVM symbols from them), so
     # drop it here too, in all three spellings CMake emits.
@@ -69,6 +70,22 @@ if [[ -n "\$lld" && -n "\$dylib" && "\${ZIG_SHIM_TARGET:-}" == *-macos.* ]]; the
   exec "${_shims}/zig-ld64-dylib" "\${args[@]}"
 fi
 pre=(-fno-sanitize=undefined)
+# Reproducible builds (docs/10 2026-12-07): the build directories, which
+# differ per build, are mapped to fixed paths in __FILE__ and debug info.
+pre+=(-ffile-prefix-map=${SRC_DIR}=/usr/src/flang-rt-zig -ffile-prefix-map=${PREFIX}=/opt/prefix -ffile-prefix-map=${BUILD_PREFIX}=/opt/build-prefix)
+# Linux link lines: zig compiles glibc's start files itself, outside these
+# flags, and their debug info records the build directory (llvm-zig's
+# libexec utilities carried it, docs/10 2026-12-07); drop debug info at link.
+[[ -n "\$link" && "${target_platform}" == linux-* ]] && pre+=(-Wl,--strip-debug)
+# macOS link lines: zig's Mach-O UUID hashes the debug map (N_OSO, the input
+# objects' absolute paths), so it followed the build directory even though
+# the binaries are stripped later (omicron vs CI, 2026-12-08). -S: no debug map.
+[[ -n "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Wl,-S)
+# macOS compile lines: CMake passes -isysroot <host SDK> on Apple hosts, and
+# clang then writes the host SDK's version into every object's
+# LC_BUILD_VERSION (26.4 on omicron, 15.5 on the CI runner: the static
+# libraries differed, 2026-12-08). Pin it to the deployment target.
+[[ -z "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Xclang -target-sdk-version=${MACOSX_DEPLOYMENT_TARGET:-11.0})
 [[ -n "\$cpu" ]] && pre+=("\$cpu")
 [[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
 exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"
@@ -78,9 +95,38 @@ SHIM
   install -m 755 "${RECIPE_DIR}/zig-ld64-dylib.sh" "${_shims}/zig-ld64-dylib"
   [[ -x "${BUILD_PREFIX}/bin/ld64.lld" ]] && export ZIG_LD64_LLD="${BUILD_PREFIX}/bin/ld64.lld"
   export ZIG_SHIM_DIR="${_shims}"
-  for _t in ar ranlib; do
-    printf '#!/bin/sh\nexec "%s" %s "$@"\n' "${ZIG}" "${_t}" > "${_shims}/zig-${_t}"
-  done
+  # Deterministic archives (docs/10 2026-12-08): LLVM's ar / ranlib default
+  # to real timestamps and uids on Darwin (omicron's and the CI runner's .a
+  # files differed in the member headers); D / -D everywhere (the default
+  # elsewhere anyway). ar's first argument is its operation-and-modifier word.
+  cat > "${_shims}/zig-ar" <<SHIM
+#!/bin/sh
+case "\$1" in -*|*U*|"") exec "${ZIG}" ar "\$@" ;; esac
+op="\$1"; shift
+exec "${ZIG}" ar "\${op}D" "\$@"
+SHIM
+  printf '#!/bin/sh\nexec "%s" ranlib -D "$@"\n' "${ZIG}" > "${_shims}/zig-ranlib"
+  # Apple hosts: LLVM's CMake (UseLibtool.cmake, Apple host AND target) makes
+  # static libraries with `xcrun libtool -static`, not CMAKE_AR, and Apple's
+  # libtool writes the real time and uid into every member header (omicron's
+  # and the CI runner's .a files differed, 2026-12-08). This stand-in (given
+  # as CMAKE_LIBTOOL on osx) runs zig ar in deterministic Darwin format.
+  cat > "${_shims}/zig-libtool" <<SHIM
+#!/usr/bin/env bash
+out=; objs=()
+while ((\$#)); do
+  case "\$1" in
+    -static|-no_warning_for_no_symbols) ;;
+    -V) echo "flang-pixi zig-libtool (zig ar, deterministic)"; exit 0 ;;
+    -o) shift; out="\$1" ;;
+    *) objs+=("\$1") ;;
+  esac
+  shift
+done
+[[ -n "\$out" ]] || { echo "zig-libtool: no -o" >&2; exit 1; }
+rm -f "\$out"
+exec "${ZIG}" ar qcsD --format=darwin "\$out" "\${objs[@]}"
+SHIM
   chmod +x "${_shims}"/zig-*
   export ZIG ZIG_CC="${_shims}/zig-cc" ZIG_CXX="${_shims}/zig-c++" ZIG_ASM="${_shims}/zig-cc" \
          ZIG_AR="${_shims}/zig-ar" ZIG_RANLIB="${_shims}/zig-ranlib"
@@ -294,8 +340,14 @@ fi
 # macOS: rpath to $PREFIX/lib as on the other stages (zig injects no
 # LC_RPATH). libc++ is static since 2026-09-30 (ZIG_LIB_DIR mirror, docs/16).
 if [[ "${target_platform}" == osx-* ]]; then
-  export LDFLAGS="-Wl,-rpath,${PREFIX}/lib"
-  CMAKE_EXTRA+=("-DCMAKE_INSTALL_RPATH=${PREFIX}/lib")
+  # Relative rpath (docs/10 2026-12-08): the osx packages are not relinked
+  # (binary_relocation: false, for reproducible signatures), so nothing would
+  # rewrite an absolute $PREFIX/lib; @loader_path/../lib is LLVM's own Apple
+  # default and what rattler-build's relinking used to produce.
+  export LDFLAGS="-Wl,-rpath,@loader_path/../lib"
+  CMAKE_EXTRA+=("-DCMAKE_INSTALL_RPATH=@loader_path/../lib")
+  # deterministic static libraries on Apple hosts (zig-libtool above)
+  [[ -x "${ZIG_SHIM_DIR:-}/zig-libtool" ]] && CMAKE_EXTRA+=("-DCMAKE_LIBTOOL=${ZIG_SHIM_DIR}/zig-libtool")
   # macOS fd-limit fix — see llvm-zig/flang-zig build.sh.
   ulimit -n 65536 2>/dev/null || ulimit -n 10240 2>/dev/null || ulimit -n 4096 2>/dev/null || true
 fi
@@ -380,6 +432,7 @@ cmake -G Ninja -S runtimes -B build \
   -DCMAKE_Fortran_COMPILER="${FLANG_BIN}" \
   -DCMAKE_Fortran_COMPILER_WORKS=yes \
   -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_APPEND_VC_REV=OFF \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DCMAKE_PREFIX_PATH="${PREFIX}" \
@@ -415,7 +468,19 @@ cmake -G Ninja -S runtimes -B build \
   -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
   -DCOMPILER_RT_INCLUDE_TESTS=OFF
 
-cmake --build build -j "${CPU_COUNT}"
+# Build jobs: CPU_COUNT, but at most one per 3 GB of free memory (flang
+# compiles of the Fortran runtime take 2-4 GB each; at -j12 they hung a 24 GB
+# Windows VM, docs/10 2026-12-09).
+if [[ -r /proc/meminfo ]]; then
+  _free_kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+else
+  _free_kb=$(( $(sysctl -n hw.memsize) / 1024 / 2 ))
+fi
+RT_JOBS=$(( _free_kb / (3 * 1024 * 1024) ))
+(( RT_JOBS < 2 )) && RT_JOBS=2
+(( RT_JOBS > ${CPU_COUNT:-2} )) && RT_JOBS=${CPU_COUNT:-2}
+echo "flang-rt build jobs: ${RT_JOBS}"
+cmake --build build -j "${RT_JOBS}"
 cmake --install build
 
 # --- libomp: the llvm-openmp output's files (docs/18 §5) ------------------

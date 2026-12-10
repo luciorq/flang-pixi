@@ -25,7 +25,7 @@ context:
   # release that rebuilds lld-zig (23.1.5 release: lld 0 / flang 0; the
   # flang-only fold-fix release 2026-12-04: lld 0 / flang 1; the upstream-zig
   # release: lld 1 / flang 2).
-  lld_build: "1"
+  lld_build: "2"
 
 package:
   name: flang-zig
@@ -34,6 +34,13 @@ package:
 source:
   - url: https://github.com/llvm/llvm-project/archive/refs/tags/llvmorg-${{ version }}.tar.gz
     sha256: 70642a7e44e63c0ceff6624e5fd077b87766e4ed0bcd4a3ea8e3ffa3827ba538
+    patches:
+      # Reproducible objects (user goal 2026-12-07, docs/10): lowering made
+      # the source path absolute, so the runtime source-location strings
+      # (_QQclX...) held the build directory. Backport of llvm-project
+      # 2b36039c6d49 (#212669, main 2026-09-03, LLVM 24): keep the path as
+      # given. Drop when the LLVM version has it.
+      - 0001-flang-keep-source-path-as-given.patch
   # Upstream zig 0.17.1 for the BUILD platform (zig_source == "upstream",
   # docs/19 §6a.1; user decision P38, 2026-12-06): the ziglang.org archive,
   # which rattler-build unpacks (a PyPI .whl it would not, E1). Cross builds
@@ -144,12 +151,24 @@ build:
   # 2: the upstream-zig switch (zig 0.17.1 from ziglang.org, docs/19 §6a;
   #    `next_release` in scripts/build-alignment.json). Local dev builds
   #    carry this number before the release.
-  number: 2
+  # 3 (next release, not yet released): reproducible builds (docs/10
+  #    2026-12-07): user objects keep the source path as given (0001
+  #    patch); the build itself maps its directories (-ffile-prefix-map in
+  #    the zig shims) and drops the VC revision. Pins lld-zig 2.
+  number: 3
+  # Reproducible macOS builds (docs/10 2026-12-08): no relinking on osx. Our
+  # CMake builds already write relative rpaths and @rpath install names; when
+  # rattler-build relinks anyway it re-signs every file, with the host's
+  # codesign (the signature follows the macOS version) or its built-in signer
+  # (invalid signatures on macOS 26, llvm-config killed). Without relinking
+  # each binary keeps the deterministic signature from zig / llvm-strip.
+  # scripts/check-macho-relocatable.py fails the build on any absolute path.
+  dynamic_linking:
+    binary_relocation: ${{ not osx }}
   string: zig_${{ hash }}_${{ build_number }}
   script:
     env:
       ZIG_SOURCE: ${{ zig_source }}
-      FLANG_PARALLEL_COMPILE_JOBS: ${{ flang_parallel_compile_jobs }}
     file: build
 
 requirements:
@@ -272,6 +291,13 @@ tests:
           # Host-math constant folding (docs/10 2026-12-03: macOS builds
           # rejected `parameter :: pi = 4d0*atan(1d0)`).
           - "${PREFIX}/bin/flang -fsyntax-only fold.f90"
+          # Reproducible objects: the same source compiled in two
+          # directories gives the same object (0001 patch).
+          - mkdir -p ra rb && cp hello.f90 ra/ && cp hello.f90 rb/
+          - (cd ra && "${PREFIX}/bin/flang" -O2 -c hello.f90 -o hello.o)
+          - (cd rb && "${PREFIX}/bin/flang" -O2 -c hello.f90 -o hello.o)
+          - cmp ra/hello.o rb/hello.o
+          - "! grep -q \"$PWD\" ra/hello.o"
       - if: win
         then:
           - if not exist %LIBRARY_BIN%\flang.exe exit 1
@@ -280,6 +306,10 @@ tests:
           - if not exist %LIBRARY_BIN%\flang-compile.cfg exit 1
           - "%LIBRARY_BIN%\\flang.exe --config flang-compile.cfg -S -emit-llvm hello.f90 -o hello2.ll"
           - "%LIBRARY_BIN%\\flang.exe -fsyntax-only fold.f90"
+          - mkdir ra rb && copy hello.f90 ra\ && copy hello.f90 rb\
+          - "cd ra && %LIBRARY_BIN%\\flang.exe -O2 -c hello.f90 -o hello.o && cd .."
+          - "cd rb && %LIBRARY_BIN%\\flang.exe -O2 -c hello.f90 -o hello.o && cd .."
+          - fc /b ra\hello.o rb\hello.o
     files:
       recipe:
         - hello.f90

@@ -92,6 +92,380 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-07 — reproducible builds: flang path backport, prefix maps, no VC revision; flang-zig 3 rebuild is bit-for-bit (branch feat/flang-repro-path)
+
+**Goal (user, 2026-12-07):** reproducible builds of r-zig and of R packages
+built with it, and our own recipes reproducible too. Rattler-build updated to
+0.81.0 for this work (user: "update if needed"; no reproducibility change
+in 0.80.1–0.81.0, the lock pins it exactly, which `rebuild` relies on).
+
+**What made our packages differ** (E6 local vs hosted CI, same recipe, same
+build strings, linux-64, compared member by member):
+- the git revision of the checkout in version strings (`LLD 23.1.5
+  (https://github.com/luciorq/flang-pixi 67574df…)`), CI being a git checkout;
+- absolute build-directory paths through `__FILE__` (libomp's KMP asserts,
+  flang's CHECK), e.g. `…/rattler-build_flang-rt-zig-split_<ts>/work/openmp/…`;
+- archive mtimes and `index.json` timestamp; `about.json` channel URLs.
+
+**Changes (all four recipes):**
+1. `0001-flang-keep-source-path-as-given.patch` (flang-zig): backport of
+   llvm-project 2b36039c6d49 (#212669, main 2026-09-03, LLVM 24); lowering no
+   longer makes the source path absolute, so user objects hold the name as
+   given. Recipe test: the same file compiled in two dirs gives the same
+   object (`cmp` / `fc /b`).
+2. zig shims (unix `build.sh` heredoc and Windows `zig-shim.zig`):
+   `-ffile-prefix-map` for `$SRC_DIR` → `/usr/src/<pkg>`, `$PREFIX` →
+   `/opt/prefix`, `$BUILD_PREFIX` → `/opt/build-prefix` (Windows: both slash
+   spellings). zig cc / c++ 0.17.1 honour it (tested; harmless on link lines).
+3. `-DLLVM_APPEND_VC_REV=OFF` in every CMake configure (sh and bat).
+4. Timestamps: rattler-build stamps archives with the build time but
+   `rattler-build rebuild -p <pkg>` reuses the original timestamp and
+   `SOURCE_DATE_EPOCH` (a trivial recipe: identical). **`rebuild` also
+   reuses the original work directory** (`<out>/bld/rattler-build_<pkg>_<ts>`,
+   from the rendered recipe), so it proves determinism at the same path,
+   not path independence; and `rb-stage.sh` deletes `<out>/bld` at each
+   stage, so a rebuild must not overlap a later stage in the same output dir
+   (the first llvm-zig rebuild failed that way: `$SRC_DIR/llvm` vanished).
+   Path independence is checked separately: the chain built again in another
+   directory, payloads compared file by file.
+5. Linux link lines get `-Wl,--strip-debug` from the shims: zig compiles
+   glibc's start files (`start-2.33.S`, `elf-init-2.33.c`) itself, outside
+   the shim flags, and their DWARF recorded the build directory as comp_dir.
+   llvm-zig's unstripped `libexec/llvm` utilities (count, not, FileCheck, …)
+   differed between two build dirs only by that. (`zig objcopy --strip-debug`
+   is "unimplemented" in 0.17.1.)
+6. llvm-config compiles in LLVM_SRC_ROOT / LLVM_OBJ_ROOT (`--src-root`,
+   `--obj-root`; `BuildVariables.inc`, written at configure time): build.sh
+   rewrites them to `/usr/src/llvm-zig[/build]` before building and fails if
+   a build path is left.
+7. flang's compile-job cap (`flang_parallel_compile_jobs`, "2") was a
+   variant, so it entered the build-string hash, and rattler-build does not
+   pass an exported FLANG_PARALLEL_COMPILE_JOBS into the build: on omega
+   (104 cores, 91 GB) flang compiled 2 files at a time (load ~6). Now
+   build.sh / build.bat derive it at configure time: one job per 4 GB free,
+   2..CPU_COUNT (16 GB CI runners stay at 2-3). Output does not depend on it.
+8. **Byte-identical packages** (user: "Can we make it deterministic?"):
+   rattler-build 0.81 takes the build time from the clock (`src/lib.rs`
+   `Timestamp::now()`, no option; rattler-build PR #2323 `--timestamp` open
+   since 2026-03) and writes local provenance (build dirs, channel URLs,
+   dependency url/channel/timestamps) into `about.json` and
+   `rendered_recipe.yaml`. New `scripts/canonicalize-conda.py`, run by
+   rb-stage.sh/.bat after each build and BEFORE the package enters the local
+   channel (so the next stage records canonical dependency hashes): member
+   mtimes and `index.json` timestamp → the epoch (`SOURCE_DATE_EPOCH`, else
+   HEAD's commit time); the output dir → `/rb-out`, the channel dir →
+   `/local-channel` (Windows: three path spellings); the build-dir time
+   suffix and the `_placehold` padding (its length follows the build path)
+   normalized; zip entries with fixed dates; tar.zst recompressed at zstd 19
+   with fixed parameters. Payload files and `paths.json` are untouched.
+   Python 3.14+ from the LOCKED default env (pixi.toml `python >=3.14`,
+   lock: python 3.15.2, zstd 1.6.0), so the compressor is pinned too.
+   Trade-offs: the provenance paths in the rendered recipe become
+   placeholders; packaging takes ~5.5 min more for llvm-zig (830 MB → 714 MB
+   with level 19); the `index.json` timestamp no longer orders rebuilds with
+   the same build number (we never reuse one).
+   First test: the two independent llvm-zig 2 builds (rc, rc2-other-dir)
+   normalized post hoc: **byte-identical**, sha256 `78a673f6…`.
+   Found on the way: (a) rattler-build solves from its output dir too, whose
+   index kept the pre-canonical hashes ("hash mismatch" at the next stage) →
+   rb-stage re-indexes it (`rattler-index fs "$out" --force`); (b) the
+   rendered recipe's `staging_library_name_map.library_to_package` (a hash
+   map) comes out in a different order each run → sorted; (c) multi-output
+   build dirs are `rattler-build_<name>-split_<secs>` (no hash) → the time
+   suffix rule is generic. (b) is a rattler-build nondeterminism worth an
+   upstream report (the user decides).
+9. Numbers (next release): llvm-zig 2, lld-zig 2, flang-zig 3 (`lld_build`
+   2), flang-rt-zig / llvm-openmp 3; `next_release` in build-alignment.json.
+
+**Results (omega, linux-64):**
+- flang-zig 3 (against E6 llvm-zig 1 / lld-zig 1) built, tests passed
+  (including the two-directory object test); `rattler-build rebuild`: **SHA256
+  match, bit-for-bit identical** (`b764b721…`), at the original path (see 4).
+- r-zig-pixi (just-works lane, F71): mvtnorm built by R CMD INSTALL at two
+  paths with flang-zig 3 gives the same tarball and the same mvtnorm.so
+  (string `mvt.f`); with flang-zig 0 they differed. Their count: 144 of 148
+  CRAN packages path-independent on linux with this flang and two R changes.
+  R's Fortran compiles use `-O2`, no `-g`, and relative names (120 of 120).
+- First two-directory chain (before 5-7): lld-zig 2 payload identical
+  (only index.json timestamp, about.json channel URL and rendered recipe
+  differ); llvm-zig 2: 6,629 of 6,646 files identical, the rest were the
+  utilities of 5 and llvm-config of 6.
+- **Whole chain, byte-identical (2026-12-07, omega, linux-64):** built
+  independently in `~/flang-pixi-scratch/rc` and `rc2-other-dir`, each stage
+  normalized by rb-stage before the next consumed it (flang-rt-zig /
+  llvm-openmp re-normalized after fix (b)/(c); the script is idempotent),
+  every recipe test passing on the normalized dependencies. All five
+  `.conda` files are the same bytes in both directories:
+  llvm-zig 2 `7713bd9e…`, lld-zig 2 `5202ee55…`, flang-zig 3 `00ea5ba4…`,
+  flang-rt-zig 3 `2eadfdb0…`, llvm-openmp 3 `69e4fe62…`
+  (SOURCE_DATE_EPOCH=1796601600). The whole chain took ~42 min per
+  directory at CPU_COUNT=12 (flang ~13 min; was ~60 at the old -j2 cap);
+  peak single compile 4.1 GB (flang lib/Lower OpenMP.cpp), free memory never
+  under ~38 GB with both chains running.
+- **Across hosts (2026-12-08):** commit 36d7d2d built on omega (rc,
+  SOURCE_DATE_EPOCH = its commit time 1796692344) and by hosted CI (run
+  47963500759, PR #2). llvm-zig linux-64: 6,645 of 6,646 members identical,
+  every binary included; only `rendered_recipe.yaml` differed, by the build
+  host's virtual packages (`__glibc=2.43` / `__archspec=cascadelake` on omega,
+  `2.39` / `zen2` on the runner). The normalizer now drops their values
+  (`- __glibc`, `- __archspec`, … for unix/linux/glibc/archspec/osx/win/
+  cuda). Re-normalized with it, omega's and CI's llvm-zig are
+  **byte-identical** (`e806b037…`). CI's normalize step adds ~20 min to the
+  4-core linux-64 llvm-zig job (2 h 08 min vs 1 h 27 min).
+- **macOS across hosts (2026-12-08):** commit 36d7d2d, llvm-zig osx-arm64 on
+  omicron (macOS 26.4.1, M2) vs CI (macos-15, 15.8.2, M1): 787 of 6,642
+  files differed. In `clang-format`, every byte before the code signature
+  matched except the 16-byte `LC_UUID`; `__LINKEDIT` (the signature) was
+  25,760 vs 48,160 bytes. Two causes, two fixes:
+  1. zig 0.17.1's Mach-O UUID hashes the debug map (N_OSO = the input
+     objects' absolute paths) even when the output is stripped later: the same
+     object linked from two paths got two UUIDs (gamma test); with `-Wl,-S`
+     the UUID is path-independent (and no build path is left). The unix
+     shims pass `-Wl,-S` on osx link lines; `zig-ld64-dylib.sh` passes `-S`
+     to ld64.lld.
+  2. rattler-build re-signs every Mach-O file it rewrites with
+     `/usr/bin/codesign -f -s -` (`macos/link.rs`), so the signature follows
+     the host's macOS; `RATTLER_BUILD_BUILTIN_CODESIGN=1` switches to its
+     built-in signer. Set in rb-stage.sh / .bat and the CI stage action.
+  The omicron chain was stopped (lock released) to rerun with both fixes.
+  **Correction to 2 (same day):** with `RATTLER_BUILD_BUILTIN_CODESIGN=1` the
+  omicron llvm-zig test was killed (`llvm-config --version`: status 137);
+  `codesign -v`: "invalid signature (code or signature have been modified)",
+  flags `adhoc,linker-signed`, on llvm-config, clang-23, libLTO.dylib.
+  rattler-build's built-in signer (`arwen_codesign` with `with_linker_signed`)
+  wrote signatures macOS 26 rejects. Not `-Wl,-S` (a `-Wl,-S` test binary,
+  and the same after `llvm-strip --strip-all`, verify and run). rattler-build
+  relinked every binary ("Relinking …": it adds `$PREFIX/lib` as an rpath
+  where none resolves there, and dedups rpaths) and so re-signed every one.
+  Fix instead: **no relinking on osx** (`dynamic_linking: binary_relocation:
+  ${{ not osx }}` in llvm/lld/flang-zig and both flang-rt outputs; linux
+  renders unchanged, osx `false`). Our CMake builds already write
+  `@loader_path` rpaths and `@rpath` install names, so each binary keeps the
+  deterministic, valid signature from zig's linker / llvm-strip. New tripwire
+  `scripts/check-macho-relocatable.py` (rb-stage.sh/.bat, CI stage action):
+  fails on any LC_RPATH / LC_*DYLIB path that is not `@rpath/`,
+  `@loader_path`, `@executable_path`, `/usr/lib/` or `/System/Library/`
+  (CI's relinked osx-arm64 llvm-zig: 126 Mach-O files OK). The built-in
+  signer setting is removed.
+  **Lost run (same day):** the macOS-only dispatch (48050654662, 96d19b2)
+  cancelled the six-target run on 3d31099 (48043161716): `build.yml`'s
+  concurrency group was workflow + ref with `cancel-in-progress`. omega's and
+  kappa's 3d31099 chains were stopped (kappa lock released). The group is now
+  per run for dispatches (`github.run_id`) and per ref only for PR checks.
+  **Tripwire caught the first unrelinked osx build** (omicron, a079456):
+  126 llvm-zig binaries kept `LC_RPATH <build dir>/host_env_placehold…/lib`.
+  The recipes set `-Wl,-rpath,${PREFIX}/lib` and `CMAKE_INSTALL_RPATH=
+  ${PREFIX}/lib` on osx; rattler-build's relinking used to turn that into
+  `@loader_path/…`. Now all four write `@loader_path/../lib` themselves
+  (LLVM's own Apple default).
+  **Fixed epoch per release:** the timestamp is no longer the commit time
+  (every docs or workflow commit moved it, so local checks had to wait for
+  a push). `scripts/build-alignment.json` `source_date_epoch` (1796688000,
+  2026-12-08T00:00Z) is read by rb-stage.sh / .bat and the CI stage action
+  unless SOURCE_DATE_EPOCH is set; an uncommitted tree built locally and the
+  committed tree built by CI now give the same bytes.
+  **Windows across hosts (a079456, kappa vs CI windows-2025):** llvm-zig
+  win-64 differed in 809 of 6,644 files, all the same size. In `count.exe`
+  20 bytes: the COFF `TimeDateStamp`, two debug-directory timestamps and the
+  16-byte CodeView GUID. zig 0.17.1's PE linker writes different values on
+  every link of the same objects (gamma test: `SOURCE_DATE_EPOCH`, `-g0`,
+  `-Wl,--build-id=none` and `-Wl,/Brepro` do not help; `--no-insert-timestamp`
+  and `/timestamp:` are "unsupported linker arg"); with `-s` two links are
+  the same bytes. libs-zig-pixi's audit (same day, independently) found the
+  cause: zig writes a .pdb next to the executable and hashes it into the
+  COFF time, the CodeView GUID and the REPRO debug entry; their zig-toolchain
+  build 4 adds `-s` to Windows exe and DLL links too (their decision D233). `zig-shim.zig` passes `-s` on Windows link lines (cc/c++
+  without -c/-S/-E/-M/-MM/-fsyntax-only, target_platform win-*). Also
+  kappa's GPU added `__cuda` / `__cuda_arch` virtual packages to the
+  rendered recipe: the normalizer drops those lines.
+  **macOS across hosts, second round (c5594e4, omicron vs CI run
+  48073845100):** signatures and UUIDs now matched (sizes equal everywhere),
+  668 of 6,642 llvm-zig files still differed:
+  1. `include/clang/Config/config.h` `HOST_LINK_VERSION` "1266.8" vs
+     "1167.5": clang's CMake runs the host's `ld -v` unless the cache value is
+     set (it is the driver's default `-mlinker-version`). llvm-zig sets
+     `-DHOST_LINK_VERSION=1167.5` on osx (the older of the two).
+  2. every `.a`: the `__.SYMDEF SORTED` and member headers held the real
+     mtime and the build user's uid (omicron 502, runner 501). LLVM's ar /
+     ranlib are non-deterministic by default on Darwin only (Linux / Windows
+     archives already matched). The `zig-ar` shim appends `D` to ar's
+     operation word, `zig-ranlib` passes `-D`, on every platform (gamma test:
+     two Darwin-format archives 2 s apart identical).
+  **Third macOS round (c6892d4):** binaries now identical between omicron
+  and CI; 659 llvm-zig files still differed, all static libraries, still
+  with real mtimes and uids (502/501) in the member headers: the zig-ar `D`
+  never ran. `llvm/CMakeLists.txt` includes `UseLibtool.cmake` when host and
+  target are both Apple, which makes every static library with `xcrun
+  libtool -static` instead of CMAKE_AR. New `zig-libtool` shim (all four
+  build.sh; `-static`/`-no_warning_for_no_symbols` ignored, `-V` answered,
+  then `zig ar qcsD --format=darwin`), passed as `-DCMAKE_LIBTOOL` on osx.
+  gamma test: two archives 2 s apart identical, mtime 0 and uid 0.
+  **Windows, second round (c6892d4, delta's win2025 VM vs CI windows-2025):**
+  executables now identical except `llvm-config.exe`; 665 llvm-zig files
+  still differed, mostly static libraries:
+  1. every COFF object holds its own path in the CodeView `.debug$S`
+     S_OBJNAME, even at `-g0`: zig compiles into
+     `<SRC_DIR>/.zig-global-cache/tmp/<hash>-x.obj`, the hash following the
+     host's paths. `-ffile-prefix-map` does not remap it; zig rejects
+     `-gno-codeview`; `-gdwarf -g0` keeps it. `-Xclang -object-file-name=<x>`
+     sets it: `zig-shim.zig` passes the `-o` basename on Windows compile
+     lines (gamma test: objects from two dirs with two caches identical).
+  2. `llvm-config.exe`: the BuildVariables.inc rewrite was only in build.sh;
+     build.bat now runs `fix-llvm-config-paths.ps1` (same rewrite, three
+     path spellings, fails if a build path is left).
+  The VM chain was restarted on the working tree with both.
+  **Fourth macOS round (87ac4fa):** archive headers now zero (zig-libtool
+  works); 659 llvm-zig static libraries still differed by 2 bytes per
+  object: the SDK version in each object's `LC_BUILD_VERSION` (26.4 on
+  omicron, 15.5 on the CI runner). On Apple hosts CMake passes `-isysroot
+  <host SDK>` (CMAKE_OSX_SYSROOT from xcrun) and clang records that SDK's
+  version; a plain zig compile records none. `-Xclang -target-sdk-version=`
+  overrides it in either argument position (omicron test). The unix shims
+  add `-Xclang -target-sdk-version=${MACOSX_DEPLOYMENT_TARGET}` on osx
+  compile lines. Executables already matched (the linker writes its own).
+  Every recipe edit changes every package (info/recipe holds the recipe
+  directory), so the cross-host proof needs all fixes in one commit.
+  **linux-64 across hosts, complete (c6892d4, omega vs CI run 48168015166,
+  epoch from build-alignment.json):** llvm-zig 2 `bcacbd96…`, lld-zig 2
+  `57f7da59…`, flang-zig 3 `34bbb05c…` byte-identical as built.
+  flang-rt-zig 3 and llvm-openmp 3 differed only in the order of the
+  `finalized_cache_dependencies.*.resolved` package list (the same records;
+  rattler-build's solver output order). The normalizer now sorts every
+  `resolved:` list by `fn:`; re-normalized, both are identical too
+  (`ba92b1f8…`, `2839e039…`). **All five linux-64 packages: same bytes from
+  omega and from a GitHub runner.**
+  **osx-arm64 across hosts (3660878, omicron vs CI run 48218859231):**
+  llvm-zig: 6,642 of 6,643 files identical, binaries and static libraries
+  included; the one difference was `info/recipe/fix-llvm-config-paths.ps1`
+  with LF (omicron got a tar of the working tree) vs CRLF (CI's checkout;
+  `.gitattributes` has `*.ps1 text eol=crlf`). A staging artifact, not a
+  build difference: local builds must use `git archive <commit>`.
+  **win-64 on delta's win2025 VM:** at CPU_COUNT=12 the guest hung during
+  flang-rt-zig (clock frozen at 04:48, sshd and network silent, QEMU at
+  ~600% with all 24 GB used): flang-rt compiles Fortran with flang.exe at
+  -j CPU_COUNT with no memory cap, 2-4 GB per process. Stopped, reset to
+  golden, rerun at CPU_COUNT=6 (packages lost). Open: give flang-rt's
+  Fortran compiles a free-memory cap like flang-zig's (16 GB CI runners
+  pass at 4 cores, so it bites only on wide, small-RAM hosts).
+  **win-64 across hosts (3660878, delta VM at CPU_COUNT=6 vs CI run
+  48218859231):** llvm-zig: every compiled file identical (6,640 of 6,645
+  members); the VM rebuilt the same bytes as its first, lost run
+  (`f4391f6d…`, at CPU_COUNT 12 and 6). The 5 differing files were recipe
+  copies under `info/recipe/` (build.sh, recipe.yaml, variants.yaml,
+  zig-ld64-dylib.sh, zig-shim.zig), larger on CI by their line counts: GitHub's
+  Windows runners check out with `core.autocrlf=true`, LF -> CRLF for every
+  text file without an `eol` attribute; the VM got `git archive` (LF).
+  `.gitattributes` now pins `* text=auto eol=lf` (bat / ps1 stay CRLF); every
+  file was already stored LF, so no content changes and the recipe
+  directories, hence the packages, stay as in 3660878.
+  **osx-arm64 across hosts (3660878, omicron from `git archive` vs CI run
+  48218859231):** llvm-zig `a53fa7b8…`, lld-zig `595b57b3…`, flang-zig
+  `9f93f430…` byte-identical as built; flang-rt-zig identical after the
+  resolved-list sort (`ed498799…`). llvm-openmp differed only in
+  `lib/libomp.dylib` (the one dylib linked by ld64.lld, zig-ld64-dylib.sh):
+  its `LC_BUILD_VERSION` sdk (26.4 vs 15.5, from `xcrun --show-sdk-version`
+  for `-platform_version`) and so its content-hash LC_UUID.
+  zig-ld64-dylib.sh now passes the deployment floor as the SDK version.
+  flang-rt-zig's build now caps its jobs at one per 3 GB free (build.sh /
+  build.bat), after the VM hang.
+  **Final round needed:** both edits change recipe directories, so the last
+  proof is one commit built on all hosts (omega linux-64, omicron
+  osx-arm64, delta VM win-64 vs one six-target CI run).
+  **Final round d9d8b0e (CI run 48285866444):** llvm-zig byte-identical on
+  all three platforms (linux-64 `35e342a2…` omega = CI, osx-arm64 `c4b03919…`
+  omicron = CI, win-64 `90628f71…` delta VM = CI: Windows' first full match,
+  after the `.gitattributes` fix). lld-zig differed on linux-64 and win-64,
+  only in `rendered_recipe.yaml`: the build environment's libcurl resolved
+  to 8.23.0 (omega, 11:26 UTC) vs 8.24.0 (CI, hours later): conda-forge
+  published in between; 37 of 38 build-env packages equal, compiled files
+  identical. Fix: every solve uses `--exclude-newer` = the release epoch
+  (`source_date_epoch`, 2026-12-08T00:00:00Z) in rb-stage.sh / .bat and the CI
+  stage action: the solver sees conda-forge as of that moment on every host
+  and at any later time. Our own packages, stamped with that same epoch,
+  still resolve (omega render test: llvm-zig zig_24129aa_2 from the local
+  channel). One more round with this fix is the clean proof.
+  Later in the same CI run: linux-64 flang-zig, flang-rt-zig, llvm-openmp
+  and osx-arm64 lld-zig, flang-zig, flang-rt-zig differed only by that
+  libcurl drift in `rendered_recipe.yaml`. osx-arm64 llvm-openmp's
+  `libomp.dylib` still differed: SDK version now 11.0 on both, but its
+  `LC_LOAD_DYLIB` recorded the host SDK's libSystem (current version 1356 on
+  omicron vs 1351 on the runner), and ld64.lld's content-hash UUID followed.
+  zig-ld64-dylib.sh now drops `-lSystem/-lc/-lm/-lpthread/-ldl` and links
+  zig's bundled `lib/libc/darwin/libSystem.tbd` (the same on every host);
+  validated by an omicron flang-rt-zig rebuild (libomp link + OpenMP tests).
+  **Last round 1737f82 (CI run 48359843517, six targets green; 2026-12-10):
+  14 of 15 cross-host comparisons byte-identical as built.** linux-64
+  (omega = CI) and osx-arm64 (omicron = CI): all five packages (llvm-zig
+  `07a58f77…` / `2c9d5c75…`, lld-zig `a84cbd47…` / `6cb4db34…`, flang-zig
+  `b0cf432f…` / `0433f341…`, flang-rt-zig `8807ced7…` / `e1e86a51…`,
+  llvm-openmp `47e2d174…` / `b288dd5d…`). win-64 (delta VM = CI): llvm-zig
+  `79fb4681…`, lld-zig `d6f47fbc…`, flang-zig `9e759a41…`, llvm-openmp
+  `a1147962…`. win-64 flang-rt-zig differed in 5 members, all MinGW CRT files
+  that `extract-zig-crt.ps1` takes from zig's cache:
+  1. `libgcc.a` (zig's compiler_rt.lib) and `libmsvcrt.a` (zigc.lib + UCRT
+     import libraries): zig 0.17.1 compiles its Zig-language CRT parts on
+     several threads, and the `__anon_<N>` symbol and section names differ
+     on every run, in the same directory too (omega cross test,
+     x86_64-windows-gnu: `zig cc` twice, both DIFF). `zig build-exe -j1
+     -lc -fstrip` gives the same compiler_rt.lib and zigc.lib in every run
+     and from any directory, with the same cache key as the recipe's
+     `zig cc -s` link (`9364aa0e…` for compiler_rt). The archive member
+     names also held the cache path (the build directory).
+  2. `crtbegin.o` / `crtend.o` (empty objects compiled by the script): their
+     CodeView held `%TEMP%\zigcrt-<guid>\empty.c`, the full cc1 command line
+     with the build paths and `-source-date-epoch` = the build time.
+  The C parts (crt2.o, libmingw32.a, the import libraries) already matched:
+  the shim's `-s` on the harvest link strips them.
+  Fix (`extract-zig-crt.ps1`): run `zig build-exe -j1` of the same program
+  first and take compiler_rt.lib and zigc.lib from its link line; repack
+  both with bare member names (`llvm-ar rcsD`, objects from the archive's
+  cache directory); compile crtbegin.o / crtend.o with `-g0` from `$work`
+  with relative names. **delta VM test (two flang-rt-zig builds, in
+  D:\a\flang-pixi and D:\a\fp-second-directory):** flang-rt-zig `609e2753…`
+  and llvm-openmp `fb431a76…` identical in both. The edit changes the
+  flang-rt-zig recipe directory, so flang-rt-zig and llvm-openmp change on
+  every target; llvm-zig, lld-zig and flang-zig do not. The push to delta's
+  local channel (decision 7a) waits for a CI run with this fix.
+- Earlier whole-chain runs (before 5-7): built in
+  `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
+  (running); then `rebuild` of each rc package, and a file-by-file compare of
+  rc vs rc2.
+
+**Not covered yet:** macOS, Windows, `-g` (flang has no
+`-fdebug-prefix-map`; DWARF comp_dir is the cwd), absolute source names.
+
+---
+
+## 2026-12-07 — flang embeds the absolute source path in objects (reproducibility; r-zig F64 (6)); no option, workaround via a fixed logical cwd
+
+**Asked by** r-zig-pixi's just-works lane (mvtnorm.so differed between two
+`R CMD INSTALL` runs, which unpack into random temp dirs). Measured on
+gamma with flang-zig 23.1.5 `_2` (linux-64), `flang -O2 -fpic -c t.f`.
+
+- The object holds `<logical cwd>/<name as typed>` as a `_QQclX<md5>`
+  constant: the source file the runtime reports for I/O errors and STOP
+  (loaded before `_FortranAioBeginExternalListOutput`, `_FortranAStopStatement`).
+  The md5 symbol name changes with the path.
+- The driver passes the name as typed (`-###`: `"t.f"`); the frontend makes
+  it absolute. Symlinks are kept (logical cwd); `$PWD` is honoured when it
+  names the same directory.
+- No option: `-help-hidden` / `-fc1 -help` list no prefix-map, file-reference
+  or working-dir flag; `-ffile-prefix-map`, `-fdebug-prefix-map` and
+  `-fmacro-prefix-map` are "unknown argument". A `# 1 "t.f"` line marker and
+  stdin (`<cwd>/<stdin>`) don't help.
+- **Workaround:** fix the logical cwd. Two physical dirs compiled through one
+  symlink gave byte-identical objects; `PWD=/fixed` (a link to the build dir)
+  embeds `/fixed/t.f`.
+- An upstream gap in LLVM flang (no `-ffile-prefix-map` equivalent); not
+  reported, the user decides. Not checked: `-g` builds, other platforms.
+- r-zig's follow-up (F68, omega, six packages): the symlink does not carry
+  through a whole `R CMD INSTALL`. R changes directory itself and make starts
+  the compiler without a `PWD` naming the link, so mvtnorm.so holds the real
+  path. It would take zig-fc itself setting `PWD`, and that covers Fortran
+  only.
+
+---
+
 ## 2026-12-07 — next_release PUBLISHED: lld-zig 1 / flang-zig 2 / flang-rt-zig 2 / llvm-openmp 2 (upstream zig 0.17.1) on all six subdirs
 
 **Decision (user, 3a):** PR #1 merged; publish the local E6 files for five

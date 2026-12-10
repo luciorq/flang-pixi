@@ -19,7 +19,11 @@ case "${ZIG_SHIM_TARGET:-}" in
   *) echo "zig-ld64-dylib: ZIG_SHIM_TARGET=${ZIG_SHIM_TARGET:-} is not a macOS target" >&2; exit 1 ;;
 esac
 floor="${ZIG_SHIM_TARGET#*-macos.}"; floor="${floor%-none}"
-sdkver="$(xcrun --show-sdk-version 2>/dev/null || echo "$floor")"
+# The linked SDK version goes into LC_BUILD_VERSION (and so into the content
+# hash ld64.lld makes the UUID from): the host's xcrun SDK made libomp.dylib
+# differ between omicron (26.4) and the CI runner (15.5), docs/10 2026-12-09.
+# Pin it to the deployment floor, as the compile shims do for objects.
+sdkver="$floor"
 out=(-dylib -arch "$arch" -platform_version macos "$floor" "$sdkver")
 inputs=(); nxt=
 for a in "$@"; do
@@ -33,6 +37,10 @@ for a in "$@"; do
     -target|-isysroot|-arch|-include|-isystem|-I|-D|-U|-MF|-MT|-MQ|-x|-Xclang)
       nxt=drop ;;
     -Wl,*) IFS=, read -ra w <<< "${a#-Wl,}"; out+=("${w[@]}") ;;
+    # libSystem and its aliases come from zig's bundled libSystem.tbd below,
+    # not the host SDK: the SDK's tbd version went into LC_LOAD_DYLIB
+    # (1356 on omicron, 1351 on the CI runner, docs/10 2026-12-09).
+    -lSystem|-lc|-lm|-lpthread|-ldl) ;;
     -L*|-l*) out+=("$a") ;;
     -dynamiclib|-shared|-fuse-ld=*) ;;
     -*) ;;  # compile/driver-only flags (-O*, -f*, -W*, -m*, -g*, --target=...)
@@ -51,4 +59,8 @@ if [[ ! -f "$crt" ]]; then
   "$ZIG" build-lib -target "$ZIG_SHIM_TARGET" -mcpu=baseline -O ReleaseFast -fPIC -fstrip \
     "$(dirname "$ZIG")/lib/compiler_rt.zig" --name compiler_rt -femit-bin="$crt"
 fi
-exec "$ZIG_LD64_LLD" "${out[@]}" "${inputs[@]}" "$crt" -lSystem
+# -S: no debug map at all, so the LC_UUID cannot follow input paths (docs/10
+# 2026-12-08, reproducible builds).
+sys_tbd="$(dirname "$ZIG")/lib/libc/darwin/libSystem.tbd"
+[[ -f "$sys_tbd" ]] || { echo "zig-ld64-dylib: no $sys_tbd" >&2; exit 1; }
+exec "$ZIG_LD64_LLD" -S "${out[@]}" "${inputs[@]}" "$crt" "$sys_tbd"

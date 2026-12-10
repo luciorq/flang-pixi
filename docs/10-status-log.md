@@ -393,6 +393,39 @@ build strings, linux-64, compared member by member):
   zig-ld64-dylib.sh now drops `-lSystem/-lc/-lm/-lpthread/-ldl` and links
   zig's bundled `lib/libc/darwin/libSystem.tbd` (the same on every host);
   validated by an omicron flang-rt-zig rebuild (libomp link + OpenMP tests).
+  **Last round 1737f82 (CI run 48359843517, six targets green; 2026-12-10):
+  14 of 15 cross-host comparisons byte-identical as built.** linux-64
+  (omega = CI) and osx-arm64 (omicron = CI): all five packages (llvm-zig
+  `07a58f77…` / `2c9d5c75…`, lld-zig `a84cbd47…` / `6cb4db34…`, flang-zig
+  `b0cf432f…` / `0433f341…`, flang-rt-zig `8807ced7…` / `e1e86a51…`,
+  llvm-openmp `47e2d174…` / `b288dd5d…`). win-64 (delta VM = CI): llvm-zig
+  `79fb4681…`, lld-zig `d6f47fbc…`, flang-zig `9e759a41…`, llvm-openmp
+  `a1147962…`. win-64 flang-rt-zig differed in 5 members, all MinGW CRT files
+  that `extract-zig-crt.ps1` takes from zig's cache:
+  1. `libgcc.a` (zig's compiler_rt.lib) and `libmsvcrt.a` (zigc.lib + UCRT
+     import libraries): zig 0.17.1 compiles its Zig-language CRT parts on
+     several threads, and the `__anon_<N>` symbol and section names differ
+     on every run, in the same directory too (omega cross test,
+     x86_64-windows-gnu: `zig cc` twice, both DIFF). `zig build-exe -j1
+     -lc -fstrip` gives the same compiler_rt.lib and zigc.lib in every run
+     and from any directory, with the same cache key as the recipe's
+     `zig cc -s` link (`9364aa0e…` for compiler_rt). The archive member
+     names also held the cache path (the build directory).
+  2. `crtbegin.o` / `crtend.o` (empty objects compiled by the script): their
+     CodeView held `%TEMP%\zigcrt-<guid>\empty.c`, the full cc1 command line
+     with the build paths and `-source-date-epoch` = the build time.
+  The C parts (crt2.o, libmingw32.a, the import libraries) already matched:
+  the shim's `-s` on the harvest link strips them.
+  Fix (`extract-zig-crt.ps1`): run `zig build-exe -j1` of the same program
+  first and take compiler_rt.lib and zigc.lib from its link line; repack
+  both with bare member names (`llvm-ar rcsD`, objects from the archive's
+  cache directory); compile crtbegin.o / crtend.o with `-g0` from `$work`
+  with relative names. **delta VM test (two flang-rt-zig builds, in
+  D:\a\flang-pixi and D:\a\fp-second-directory):** flang-rt-zig `609e2753…`
+  and llvm-openmp `fb431a76…` identical in both. The edit changes the
+  flang-rt-zig recipe directory, so flang-rt-zig and llvm-openmp change on
+  every target; llvm-zig, lld-zig and flang-zig do not. The push to delta's
+  local channel (decision 7a) waits for a CI run with this fix.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

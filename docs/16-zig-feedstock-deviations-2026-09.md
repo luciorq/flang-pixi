@@ -317,6 +317,32 @@ PyPI; each probe rebuilt by a skeptic). Reconciled here:
   `.so` now exports its own symbols only, and the flang driver links through
   Apple's `ld` again.
 
+## 3e. Corrections for zig 0.17.1 (2026-12-11, r-zig-pixi's experiments)
+
+r-zig-pixi re-tested two of this document's claims on omega with both zigs at
+0.17.1 (upstream archive sha 3581863e..., conda-forge `ee705bc_1`, spot checks on
+`89c0722_0` and 0.17.0 `_6`). Results and scripts:
+`/data/gamma/luciorq/workspaces/temp/r-zig-pixi/b17/sync/contradictions-settled.md`.
+
+- **D1, shared libc++ (their C-2):** on 0.17.1 only the macOS-host conda-forge
+  zig has the patch. It applies only to macOS targets, and only when
+  `ZIG_LIBCXX` is exactly `shared`, which the activation sets under
+  `CONDA_BUILD`. The linux-64 conda-forge binary has no `ZIG_LIBCXX` string at
+  all. The trigger described in D1 and in the flang-rt-zig build.sh comment ("a
+  libc++ beside the lib dir", Linux included) is our 2026-09-30 measurement on
+  the 0.16 feedstock. It is outdated for 0.17.1. Our builds use upstream zig
+  since next_release, where the mirror is skipped, so nothing changes in the
+  packages.
+- **--exclude-libs (their C-1):** both zigs reject it ("unsupported linker
+  arg", rc 1) in all three spellings and on all three targets, directly and
+  through conda's `$ZIG_CC` wrapper. Our shims drop it, which is still right,
+  but their comment ("conda's zig dropped it") gives the wrong reason. Where
+  llvm-zig 0's ~2,300 exported LLVM symbols came from is untested (one guess:
+  MLIR's CMake linker-flag check drops the flag after its probe link fails).
+  The build.sh comments are fixed at the next recipe change that rebuilds all
+  packages anyway: every package carries its recipe directory, so a comment
+  edit alone changes every package.
+
 ## 4. Recommendations, in order
 
 1. ~~flang-pixi: fix flang-rt-zig's macOS target (D4), add the tripwires, rebuild~~ — done, and extended to static libc++ everywhere (§3b).

@@ -426,6 +426,47 @@ build strings, linux-64, compared member by member):
   flang-rt-zig recipe directory, so flang-rt-zig and llvm-openmp change on
   every target; llvm-zig, lld-zig and flang-zig do not. The push to delta's
   local channel (decision 7a) waits for a CI run with this fix.
+  **bc2258d (the fix), decision 10a:** CI run 48489469134 (six targets).
+  Local flang-rt-zig-only builds from `git archive bc2258d` on top of each
+  host's 1737f82 llvm/lld/flang: linux-64 omega flang-rt-zig `11562955…`,
+  llvm-openmp `40b4fe1b…`; osx-arm64 omicron `b6e4ebf5…`, `59730ac3…`;
+  win-64 delta VM (above) `609e2753…`, `fb431a76…`.
+  **rattler-build's staging cache ignores recipe scripts:** the first omega
+  run restored `o/build_cache/staging_<key>` from the 1737f82 build, because
+  the key did not change when `extract-zig-crt.ps1` (a file next to
+  recipe.yaml) did. Here that was harmless (the script runs only on
+  Windows, and a fresh build after deleting `o/build_cache` gave the same
+  bytes), but a local rerun after editing build.sh / build.bat or a helper
+  script must delete `<RB_OUT>/build_cache` first, or it may package stale
+  objects. CI starts without a cache.
+  **bc2258d result (CI run 48489469134 green, 2026-12-11): 13 of 15
+  identical.** linux-64 and osx-arm64: all five packages = CI (the hashes
+  above). win-64 llvm-zig, lld-zig, flang-zig = CI. win-64 flang-rt-zig and
+  llvm-openmp differed:
+  1. `libgcc.a` / `libmsvcrt.a`: the `-j1` build never compiled. zig's cache
+     key does not include `-j`, and the CMake build before the script had
+     already put a multi-threaded compiler_rt / zigc in the shared cache under
+     the same key (`9364aa0e…`), so `build-exe -j1` reused it. The
+     multi-threaded `__anon_<N>` values are stable per host but follow its CPU
+     count: VM (12 vCPU) `603991779`, CI runner (4) `268447459`, same low bits
+     (12003). omega, `taskset` 1 / 4 / 12 CPUs: `-j1` gives `__anon_5869` and
+     the same bytes each time; `-j4` gives `536885899` (<= 4 CPUs) or
+     `268447459` (12). The earlier omega tests used empty caches, so they
+     missed it. Fix (`extract-zig-crt.ps1`, branch fix/win-crt-private-cache):
+     the `-j1` build runs with `ZIG_GLOBAL_CACHE_DIR` / `ZIG_LOCAL_CACHE_DIR` =
+     an empty `$work\zc`. delta VM build with the fix: libgcc.a's anon
+     names are single-thread values (`__anon_10530`, ...), member
+     `compiler_rt_zcu.obj`; flang-rt-zig `7d8a2e1a…`, llvm-openmp `7d1768ba…`.
+  2. `info/recipe/rendered_recipe.yaml` (both packages): 4 missing
+     `indexed_timestamp` lines in the VM's copy, an artifact of the VM test
+     setup (the channel rebuilt from saved packages with
+     `publish-crossbuilt.py`, no output-dir index). The fixed VM run indexes
+     its `o\` like a chain and has them.
+  Also from r-zig-pixi (2026-12-11, both zigs at 0.17.1): `--exclude-libs` is
+  rejected by both zigs, and the shared-libc++ trigger in docs/16 D1 is
+  outdated; see docs/16 §3e. flang-pixi's zig inventory for the cross-repo
+  register (84 rows, FP-1..84):
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/sync/flang-pixi-inventory.md`.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

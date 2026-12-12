@@ -494,6 +494,17 @@ build strings, linux-64, compared member by member):
   (register): a depends patch can change the solver's pick; only a
   repodata snapshot guards that. Verification per 10a needs a full chain
   on each host, because the rule changes all 15 packages.
+  **4302f08 result (decision 11a, 2026-12-12): 15 of 15 identical.** CI
+  run 48957478115 (six targets, all builds and smoke green; osx-64
+  llvm-zig 5 h 17 min, inside the 355-min limit) against full chains from
+  `git archive 4302f08`: omega linux-64 (09:25-10:06 UTC), omicron
+  osx-arm64 (mac-stage.sh), delta win2025 VM win-64 (CPU_COUNT=6,
+  09:30-11:41 UTC). llvm-zig `742f20cb…` / `1ae6dfd2…` / `3190c8cf…`;
+  flang-rt-zig `e639aa77…` / `451b7321…` / `f372442f…`; llvm-openmp
+  `fd2bf64d…` / `a950a2e1…` / `693f8960…` (linux-64 / osx-arm64 / win-64).
+  The 15 hashes are the canonicalizer vectors in zig-toolchain-core
+  (`tools/canonicalize-conda/flang-vectors.tsv`). The 24 non-llvm files
+  of this run go to delta's local universe channel (decision 7a).
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

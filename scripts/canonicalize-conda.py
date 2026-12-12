@@ -9,13 +9,17 @@ recipes map their build paths and drop the VC revision), but rattler-build
   - every tar member's mtime and index.json `timestamp` = the build time;
   - info/about.json `channels` and info/recipe/rendered_recipe.yaml (build
     directories, channel URLs, the build timestamp, and the url/channel/
-    timestamps of each resolved dependency record) = the local paths.
+    timestamps of each resolved dependency record) = the local paths;
+  - each resolved dependency record = conda-forge's repodata at solve time,
+    which conda-forge patches after publication.
 This rewrites each package in place:
   - mtimes -> EPOCH, uid/gid 0, no user/group names, member order kept;
   - index.json timestamp -> EPOCH (ms); rendered recipe `timestamp:` -> EPOCH;
     `indexed_timestamp:` -> EPOCH (ms);
   - every --map OLD prefix -> NEW in about.json and rendered_recipe.yaml (the
     caller passes the output dir, the local channel dir and the build dir);
+  - resolved records -> name, version, build, build_number, subdir, fn,
+    channel, sha256, md5, size, sorted by fn;
   - the zip is rewritten with fixed entry dates, the tar.zst members
     recompressed with fixed zstd parameters.
 Payload files are not touched (paths.json and every file under the package
@@ -86,7 +90,8 @@ def sort_unordered_maps(t):
 def sort_resolved_lists(t):
     """The solver's `resolved:` package lists (finalized_cache_dependencies of
     a staging output, flang-rt-zig) come out in a different order per build
-    (omega vs CI, 2026-12-09): sort each list's items by their `fn:`."""
+    (omega vs CI, 2026-12-09): sort each list's items by their `fn:`, and
+    reduce each record to its identity fields (reduce_record)."""
     lines = t.split("\n"); out = []; i = 0
     while i < len(lines):
         out.append(lines[i])
@@ -115,8 +120,41 @@ def sort_resolved_lists(t):
                     return mm.group(1)
             return "\n".join(it)
         for it in sorted(items, key=key):
-            out.extend(it)
+            out.extend(reduce_record(it, item_ind))
     return "\n".join(out)
+
+
+# conda-forge patches the repodata of published packages (CI 48815756463 vs
+# bc2258d, 2026-12-12: license_family added to libnghttp2, vc, vs2022_win-64),
+# and rattler-build copies each resolved record from the current repodata:
+# keep only the fields that identify the file. url is channel + subdir + fn
+# (mirror-dependent); a different solver pick still differs (sha256).
+RECORD_KEEP = {"name", "version", "build", "build_number", "subdir", "fn",
+               "channel", "sha256", "md5", "size"}
+
+
+def reduce_record(it, item_ind):
+    """Split one resolved item into its fields (first field on the `- ` line,
+    later ones 2 deeper, deeper lines continue the field before) and keep the
+    RECORD_KEEP fields. Items that are no records stay as they are."""
+    fields = []
+    for ln in it:
+        lead = len(ln) - len(ln.lstrip()); st = ln.lstrip()
+        if lead == item_ind and st.startswith("- "):
+            fields.append([st[2:]])
+        elif lead == item_ind + 2 and not st.startswith("- "):
+            fields.append([st])
+        else:
+            fields[-1].append(ln)
+    keys = [re.match(r"([A-Za-z0-9_]+):( |$)", f[0]) for f in fields]
+    if not all(keys) or "fn" not in {k.group(1) for k in keys}:
+        return it
+    out = []
+    for k, f in zip(keys, fields):
+        if k.group(1) in RECORD_KEEP:
+            out.append(" " * item_ind + ("  " if out else "- ") + f[0])
+            out.extend(f[1:])
+    return out
 
 
 def canon_tar(src_bytes_reader, dst_writer, epoch, maps):

@@ -467,6 +467,33 @@ build strings, linux-64, compared member by member):
   outdated; see docs/16 §3e. flang-pixi's zig inventory for the cross-repo
   register (84 rows, FP-1..84):
   `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/sync/flang-pixi-inventory.md`.
+  **9d39064 result (CI run 48815756463, attempt 2 after an osx-64
+  llvm-zig timeout; all builds and smoke green, 2026-12-12): 0 of 15
+  identical, every payload identical.** Local 9d39064 flang-rt-zig builds:
+  omega `2f81079e…` / `b3f3affd…`, omicron `3d04f41e…` / `3d123f04…`.
+  Member by member against omega, omicron, the delta VM and the bc2258d CI,
+  every payload file and `info/paths.json` match on linux-64, osx-arm64 and
+  win-64; only `info/recipe/rendered_recipe.yaml` differs (and the recipe
+  copy of `extract-zig-crt.ps1`, expected). **conda-forge patched the
+  repodata of build-env packages after our earlier solves:** it added
+  `license_family` to libnghttp2-1.71.0 `hc5e5977_1` (linux-64) and
+  `hf8569fa_1` (osx-arm64), and to vc-14.5 `h17caf24_46`,
+  vs2022_win-64-19.44.35207 `h549d598_46` and vs_win-64-2022.14
+  `h549d598_46` (win-64). rattler-build copies each resolved record from the
+  current repodata into the `resolved:` lists; `--exclude-newer` filters by
+  upload time but does not freeze patches. The changed llvm-zig hash then
+  appears in every later stage's records, so all 15 differ. Nothing pushed
+  (decision 10a).
+  **Fix (decision 11a, agreed with r-zig-pixi and libs-zig-pixi as a shared
+  M-10 row):** `canonicalize-conda.py` reduces each resolved record to name,
+  version, build, build_number, subdir, fn, channel, sha256, md5, size
+  (`url` is channel + subdir + fn in all records, and mirror-dependent).
+  sha256 stays, so a different solver pick still differs. Tested on the 15
+  rendered recipes of both runs: llvm-zig byte-equal on all three subdirs,
+  later stages equal with upstream hashes masked, idempotent. Open limit
+  (register): a depends patch can change the solver's pick; only a
+  repodata snapshot guards that. Verification per 10a needs a full chain
+  on each host, because the rule changes all 15 packages.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

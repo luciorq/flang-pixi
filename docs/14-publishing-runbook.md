@@ -7,6 +7,17 @@ platform (~0.1–0.7 GB each), plus `llvm-openmp` (`zig_*` builds) since
 23.1.5 (docs/18 §5.4). `llvm-zig` stays in the local file:// channels;
 it is a build-time-only input needed to rebuild flang itself, not to use it.
 
+## Status: reproducible release 23.1.5 — PUBLISHED 2026-12-13 (lld-zig 2 / flang-zig 3 / flang-rt-zig 3 / llvm-openmp 3 on all six subdirs)
+
+From CI run 48957478115 (commit 4302f08), byte-identical to independent
+host builds; procedure and checks in docs/10 entry 2026-12-13. Retained:
+the 2026-12-07 set (lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2) and the
+older 23.1.5 entries in `retain`.
+
+| package 23.1.5 (upstream zig 0.17.1) | build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
+|---|---|---|---|---|---|---|---|
+| lld-zig, flang-zig, flang-rt-zig, llvm-openmp | 2 / 3 / 3 / 3 | `zig_89e26e6` | `zig_9514942` | `zig_305a1c2` | `zig_b1f408d` | `zig_2c0d875` | `zig_6573887` |
+
 ## Status: flang-zig 23.1.5 build 1 (macOS fold fix) — PUBLISHED 2026-12-04 (lld-zig 0 / flang-zig 1 / flang-rt-zig 1 / llvm-openmp 1 on all six subdirs)
 
 Only flang-zig was rebuilt (`-fvisibility=hidden` on osx-*, docs/10

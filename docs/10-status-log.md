@@ -19,6 +19,10 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2026-12-13:** lld-zig `_2` / flang-zig `_3` / flang-rt-zig `_3` /
+llvm-openmp `_3` (commit 4302f08, byte-identical across hosts) are the
+published release (entry 2026-12-13); the 2026-12-07 set below is retained.
+
 **2026-12-07:** the release below is superseded by lld-zig `_1` / flang-zig
 `_2` / flang-rt-zig `_2` / llvm-openmp `_2`, built with **upstream zig 0.17.1**
 (ziglang.org) on all six subdirs and published (entry 2026-12-07); the
@@ -91,6 +95,48 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-13 — release PUBLISHED: lld-zig 2 / flang-zig 3 / flang-rt-zig 3 / llvm-openmp 3 (commit 4302f08, reproducible) on all six subdirs
+
+**Decision (user, 15a):** publish the 24 non-llvm-zig files of CI run
+48957478115 (branch fix/win-crt-private-cache, commit 4302f080), the files
+already on delta's local channel. No rebuild.
+
+**Before:** linux-64, osx-arm64 and win-64 byte-identical to independent
+builds on omega, omicron and the delta win2025 VM (15 of 15, entry above).
+r-zig-pixi tested the set with a dev lock against delta (2500beec on r-zig
+b74f803; toolchain, rzig-test, R build, verify-tree, smoke, pkg-parity) on
+linux-64, osx-arm64, osx-64, win-64 and win-arm64: all green. macOS
+libomp.dylib: minos 11.0, sdk 11.0, LC_RPATH `@loader_path/../lib`, only
+libSystem linked. Not covered there: linux-aarch64 (r-zig's CI after its
+relock), and whether the CRT change of 9d39064 reaches win-arm64.
+
+**Ran (gamma):** each file's `info/index.json` checked (subdir, 23.1.5,
+build numbers 2/3/3/3, `zig_` string), then
+`pixi run rattler-build -v upload prefix --channel universe --skip-existing <24 files>`
+(rattler-build 0.81.0, `~/.rattler` key; it printed nothing). Preflight:
+token valid, lock in sync.
+
+**Verified:** GraphQL lists all 24 with matching sha256, none hidden,
+blocked, yanked or quarantined; the public repodata listed them some time
+later (sha256 matching); llvm-zig absent. `check-build-alignment.py`: OK;
+`prune-universe.py` dry run: keep 24 / retained 54 / delete 0.
+
+**Config:** `scripts/build-alignment.json`: `release` = lld 2 / flang 3 /
+flang-rt 3 / llvm-openmp 3; `next_release` emptied; `retain` 23.1.5 gains
+lld 1 / flang-zig 2 / flang-rt 2 / llvm-openmp 2 (r-zig-pixi's current lock
+pins them). Without that entry the prune dry run listed the 2026-12-07 set
+for deletion.
+
+**Local channel (delta):** `rz-push.sh sync`: 24 local builds replaced by
+the published (identical) files; flang has no local builds left there.
+
+**Native validation:** `test.yml` against universe, run 49112850396:
+**green on all six runners**; its log shows every runner installed the new
+set (the six build strings above, lld `_2`, the others `_3`).
+
+**Peers:** r-zig-pixi relocks onto the set (one PR for its user);
+libs-zig-pixi told.
 
 ## 2026-12-07 — reproducible builds: flang path backport, prefix maps, no VC revision; flang-zig 3 rebuild is bit-for-bit (branch feat/flang-repro-path)
 

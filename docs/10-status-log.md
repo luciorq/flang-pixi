@@ -505,6 +505,14 @@ build strings, linux-64, compared member by member):
   The 15 hashes are the canonicalizer vectors in zig-toolchain-core
   (`tools/canonicalize-conda/flang-vectors.tsv`). The 24 non-llvm files
   of this run go to delta's local universe channel (decision 7a).
+  **Pushed 2026-12-12** (`rz-push.sh add flang`, 24 files, index 899):
+  build strings linux-64 `zig_89e26e6`, linux-aarch64 `zig_9514942`,
+  osx-64 `zig_b1f408d`, osx-arm64 `zig_305a1c2`, win-64 `zig_2c0d875`,
+  win-arm64 `zig_6573887` (lld-zig `_2`, the others `_3`); llvm-zig not
+  uploaded. r-zig-pixi tests them with a dev lock against delta (Fortran
+  tests and a package build on win-64, win-arm64 and macOS) before any
+  publish. f2f1e87 (the canonicalizer refuses a `--map` whose OLD is only
+  separators, found by libs' Zig port) changes no package bytes.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

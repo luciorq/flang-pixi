@@ -30,9 +30,14 @@
 # language CRT parts (compiler_rt, zigc) on several threads, and the
 # `__anon_<N>` symbol and section names in them change from run to run, even
 # in the same directory. A single-job `zig build-exe -j1` gives the same bytes
-# in every run and from any directory (omega test, x86_64-windows-gnu). This
-# script builds them that way first and takes compiler_rt.lib and zigc.lib
-# from that build. Each archive is repacked with the bare object name: zig
+# in every run, from any directory and with any CPU count (omega tests,
+# x86_64-windows-gnu). This script builds them that way first, in a private
+# empty zig cache, and takes compiler_rt.lib and zigc.lib from that build.
+# The private cache matters: zig's cache key does not include -j, and the
+# CMake build before this script has already put a multi-threaded
+# compiler_rt in the shared cache under the same key; a -j1 build there
+# reuses it (bc2258d: CI and the VM differed by the anon numbers, which
+# follow the host's CPU count). Each archive is repacked with the bare object name: zig
 # names the member with its cache path (the build directory). The empty
 # crtbegin.o / crtend.o are compiled with -g0 from $work with relative names,
 # so no CodeView record holds a path, a command line or the build time.
@@ -55,13 +60,19 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 Set-Content -Path "$work\t.c" -Value @('#include <stdio.h>', 'int main(void){ printf("x\n"); return 0; }')
 
-# Single-job build of the same CRT (see the header): its compiler_rt.lib and
-# zigc.lib replace the ones on the harvest link line below. -fstrip matches
-# the shim's `-s`, so zig uses the same cache entries for the C parts.
+# Single-job build of the same CRT (see the header) in a private, empty zig
+# cache: its compiler_rt.lib and zigc.lib replace the ones on the harvest
+# link line below.
 if (-not $env:ZIG) { Write-Error "ZIG unset (build.bat sets it)"; exit 1 }
+$sharedCache = $env:ZIG_GLOBAL_CACHE_DIR
+$sharedLocal = $env:ZIG_LOCAL_CACHE_DIR
+$env:ZIG_GLOBAL_CACHE_DIR = "$work\zc"
+$env:ZIG_LOCAL_CACHE_DIR = "$work\zc"
 Push-Location $work
 & cmd /c "`"$env:ZIG`" build-exe -j1 -target $ZigTarget -lc -fstrip t.c --name t0 --verbose-link > `"$work\pre.txt`" 2>&1"
 Pop-Location
+$env:ZIG_GLOBAL_CACHE_DIR = $sharedCache
+$env:ZIG_LOCAL_CACHE_DIR = $sharedLocal
 $preLine = ([IO.File]::ReadAllText("$work\pre.txt") -split "`n" | Where-Object { $_ -match 'lld-link' } | Select-Object -First 1)
 $zigParts = @{}
 foreach ($t in ($preLine -split '\s+' | Where-Object { $_ -match '(^|[\\/])(compiler_rt|zigc)\.lib$' })) {

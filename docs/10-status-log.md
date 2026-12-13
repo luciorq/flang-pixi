@@ -19,6 +19,10 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2026-12-13:** lld-zig `_2` / flang-zig `_3` / flang-rt-zig `_3` /
+llvm-openmp `_3` (commit 4302f08, byte-identical across hosts) are the
+published release (entry 2026-12-13); the 2026-12-07 set below is retained.
+
 **2026-12-07:** the release below is superseded by lld-zig `_1` / flang-zig
 `_2` / flang-rt-zig `_2` / llvm-openmp `_2`, built with **upstream zig 0.17.1**
 (ziglang.org) on all six subdirs and published (entry 2026-12-07); the
@@ -91,6 +95,48 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-13 — release PUBLISHED: lld-zig 2 / flang-zig 3 / flang-rt-zig 3 / llvm-openmp 3 (commit 4302f08, reproducible) on all six subdirs
+
+**Decision (user, 15a):** publish the 24 non-llvm-zig files of CI run
+48957478115 (branch fix/win-crt-private-cache, commit 4302f080), the files
+already on delta's local channel. No rebuild.
+
+**Before:** linux-64, osx-arm64 and win-64 byte-identical to independent
+builds on omega, omicron and the delta win2025 VM (15 of 15, entry above).
+r-zig-pixi tested the set with a dev lock against delta (2500beec on r-zig
+b74f803; toolchain, rzig-test, R build, verify-tree, smoke, pkg-parity) on
+linux-64, osx-arm64, osx-64, win-64 and win-arm64: all green. macOS
+libomp.dylib: minos 11.0, sdk 11.0, LC_RPATH `@loader_path/../lib`, only
+libSystem linked. Not covered there: linux-aarch64 (r-zig's CI after its
+relock), and whether the CRT change of 9d39064 reaches win-arm64.
+
+**Ran (gamma):** each file's `info/index.json` checked (subdir, 23.1.5,
+build numbers 2/3/3/3, `zig_` string), then
+`pixi run rattler-build -v upload prefix --channel universe --skip-existing <24 files>`
+(rattler-build 0.81.0, `~/.rattler` key; it printed nothing). Preflight:
+token valid, lock in sync.
+
+**Verified:** GraphQL lists all 24 with matching sha256, none hidden,
+blocked, yanked or quarantined; the public repodata listed them some time
+later (sha256 matching); llvm-zig absent. `check-build-alignment.py`: OK;
+`prune-universe.py` dry run: keep 24 / retained 54 / delete 0.
+
+**Config:** `scripts/build-alignment.json`: `release` = lld 2 / flang 3 /
+flang-rt 3 / llvm-openmp 3; `next_release` emptied; `retain` 23.1.5 gains
+lld 1 / flang-zig 2 / flang-rt 2 / llvm-openmp 2 (r-zig-pixi's current lock
+pins them). Without that entry the prune dry run listed the 2026-12-07 set
+for deletion.
+
+**Local channel (delta):** `rz-push.sh sync`: 24 local builds replaced by
+the published (identical) files; flang has no local builds left there.
+
+**Native validation:** `test.yml` against universe, run 49112850396:
+**green on all six runners**; its log shows every runner installed the new
+set (the six build strings above, lld `_2`, the others `_3`).
+
+**Peers:** r-zig-pixi relocks onto the set (one PR for its user);
+libs-zig-pixi told.
 
 ## 2026-12-07 — reproducible builds: flang path backport, prefix maps, no VC revision; flang-zig 3 rebuild is bit-for-bit (branch feat/flang-repro-path)
 
@@ -426,6 +472,93 @@ build strings, linux-64, compared member by member):
   flang-rt-zig recipe directory, so flang-rt-zig and llvm-openmp change on
   every target; llvm-zig, lld-zig and flang-zig do not. The push to delta's
   local channel (decision 7a) waits for a CI run with this fix.
+  **bc2258d (the fix), decision 10a:** CI run 48489469134 (six targets).
+  Local flang-rt-zig-only builds from `git archive bc2258d` on top of each
+  host's 1737f82 llvm/lld/flang: linux-64 omega flang-rt-zig `11562955…`,
+  llvm-openmp `40b4fe1b…`; osx-arm64 omicron `b6e4ebf5…`, `59730ac3…`;
+  win-64 delta VM (above) `609e2753…`, `fb431a76…`.
+  **rattler-build's staging cache ignores recipe scripts:** the first omega
+  run restored `o/build_cache/staging_<key>` from the 1737f82 build, because
+  the key did not change when `extract-zig-crt.ps1` (a file next to
+  recipe.yaml) did. Here that was harmless (the script runs only on
+  Windows, and a fresh build after deleting `o/build_cache` gave the same
+  bytes), but a local rerun after editing build.sh / build.bat or a helper
+  script must delete `<RB_OUT>/build_cache` first, or it may package stale
+  objects. CI starts without a cache.
+  **bc2258d result (CI run 48489469134 green, 2026-12-11): 13 of 15
+  identical.** linux-64 and osx-arm64: all five packages = CI (the hashes
+  above). win-64 llvm-zig, lld-zig, flang-zig = CI. win-64 flang-rt-zig and
+  llvm-openmp differed:
+  1. `libgcc.a` / `libmsvcrt.a`: the `-j1` build never compiled. zig's cache
+     key does not include `-j`, and the CMake build before the script had
+     already put a multi-threaded compiler_rt / zigc in the shared cache under
+     the same key (`9364aa0e…`), so `build-exe -j1` reused it. The
+     multi-threaded `__anon_<N>` values are stable per host but follow its CPU
+     count: VM (12 vCPU) `603991779`, CI runner (4) `268447459`, same low bits
+     (12003). omega, `taskset` 1 / 4 / 12 CPUs: `-j1` gives `__anon_5869` and
+     the same bytes each time; `-j4` gives `536885899` (<= 4 CPUs) or
+     `268447459` (12). The earlier omega tests used empty caches, so they
+     missed it. Fix (`extract-zig-crt.ps1`, branch fix/win-crt-private-cache):
+     the `-j1` build runs with `ZIG_GLOBAL_CACHE_DIR` / `ZIG_LOCAL_CACHE_DIR` =
+     an empty `$work\zc`. delta VM build with the fix: libgcc.a's anon
+     names are single-thread values (`__anon_10530`, ...), member
+     `compiler_rt_zcu.obj`; flang-rt-zig `7d8a2e1a…`, llvm-openmp `7d1768ba…`.
+  2. `info/recipe/rendered_recipe.yaml` (both packages): 4 missing
+     `indexed_timestamp` lines in the VM's copy, an artifact of the VM test
+     setup (the channel rebuilt from saved packages with
+     `publish-crossbuilt.py`, no output-dir index). The fixed VM run indexes
+     its `o\` like a chain and has them.
+  Also from r-zig-pixi (2026-12-11, both zigs at 0.17.1): `--exclude-libs` is
+  rejected by both zigs, and the shared-libc++ trigger in docs/16 D1 is
+  outdated; see docs/16 §3e. flang-pixi's zig inventory for the cross-repo
+  register (84 rows, FP-1..84):
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/sync/flang-pixi-inventory.md`.
+  **9d39064 result (CI run 48815756463, attempt 2 after an osx-64
+  llvm-zig timeout; all builds and smoke green, 2026-12-12): 0 of 15
+  identical, every payload identical.** Local 9d39064 flang-rt-zig builds:
+  omega `2f81079e…` / `b3f3affd…`, omicron `3d04f41e…` / `3d123f04…`.
+  Member by member against omega, omicron, the delta VM and the bc2258d CI,
+  every payload file and `info/paths.json` match on linux-64, osx-arm64 and
+  win-64; only `info/recipe/rendered_recipe.yaml` differs (and the recipe
+  copy of `extract-zig-crt.ps1`, expected). **conda-forge patched the
+  repodata of build-env packages after our earlier solves:** it added
+  `license_family` to libnghttp2-1.71.0 `hc5e5977_1` (linux-64) and
+  `hf8569fa_1` (osx-arm64), and to vc-14.5 `h17caf24_46`,
+  vs2022_win-64-19.44.35207 `h549d598_46` and vs_win-64-2022.14
+  `h549d598_46` (win-64). rattler-build copies each resolved record from the
+  current repodata into the `resolved:` lists; `--exclude-newer` filters by
+  upload time but does not freeze patches. The changed llvm-zig hash then
+  appears in every later stage's records, so all 15 differ. Nothing pushed
+  (decision 10a).
+  **Fix (decision 11a, agreed with r-zig-pixi and libs-zig-pixi as a shared
+  M-10 row):** `canonicalize-conda.py` reduces each resolved record to name,
+  version, build, build_number, subdir, fn, channel, sha256, md5, size
+  (`url` is channel + subdir + fn in all records, and mirror-dependent).
+  sha256 stays, so a different solver pick still differs. Tested on the 15
+  rendered recipes of both runs: llvm-zig byte-equal on all three subdirs,
+  later stages equal with upstream hashes masked, idempotent. Open limit
+  (register): a depends patch can change the solver's pick; only a
+  repodata snapshot guards that. Verification per 10a needs a full chain
+  on each host, because the rule changes all 15 packages.
+  **4302f08 result (decision 11a, 2026-12-12): 15 of 15 identical.** CI
+  run 48957478115 (six targets, all builds and smoke green; osx-64
+  llvm-zig 5 h 17 min, inside the 355-min limit) against full chains from
+  `git archive 4302f08`: omega linux-64 (09:25-10:06 UTC), omicron
+  osx-arm64 (mac-stage.sh), delta win2025 VM win-64 (CPU_COUNT=6,
+  09:30-11:41 UTC). llvm-zig `742f20cb…` / `1ae6dfd2…` / `3190c8cf…`;
+  flang-rt-zig `e639aa77…` / `451b7321…` / `f372442f…`; llvm-openmp
+  `fd2bf64d…` / `a950a2e1…` / `693f8960…` (linux-64 / osx-arm64 / win-64).
+  The 15 hashes are the canonicalizer vectors in zig-toolchain-core
+  (`tools/canonicalize-conda/flang-vectors.tsv`). The 24 non-llvm files
+  of this run go to delta's local universe channel (decision 7a).
+  **Pushed 2026-12-12** (`rz-push.sh add flang`, 24 files, index 899):
+  build strings linux-64 `zig_89e26e6`, linux-aarch64 `zig_9514942`,
+  osx-64 `zig_b1f408d`, osx-arm64 `zig_305a1c2`, win-64 `zig_2c0d875`,
+  win-arm64 `zig_6573887` (lld-zig `_2`, the others `_3`); llvm-zig not
+  uploaded. r-zig-pixi tests them with a dev lock against delta (Fortran
+  tests and a package build on win-64, win-arm64 and macOS) before any
+  publish. f2f1e87 (the canonicalizer refuses a `--map` whose OLD is only
+  separators, found by libs' Zig port) changes no package bytes.
 - Earlier whole-chain runs (before 5-7): built in
   `~/flang-pixi-scratch/rc` and independently in `rc2-other-dir` on omega
   (running); then `rebuild` of each rc package, and a file-by-file compare of

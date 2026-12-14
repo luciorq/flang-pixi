@@ -21,7 +21,9 @@ release 11.
 
 **2026-12-13:** lld-zig `_2` / flang-zig `_3` / flang-rt-zig `_3` /
 llvm-openmp `_3` (commit 4302f08, byte-identical across hosts) are the
-published release (entry 2026-12-13); the 2026-12-07 set below is retained.
+published release (entry 2026-12-13); linux-aarch64 was also reproduced
+natively in the omicron VM, so all six subdirs have a cross-host byte
+check. The 2026-12-07 set below is retained.
 
 **2026-12-07:** the release below is superseded by lld-zig `_1` / flang-zig
 `_2` / flang-rt-zig `_2` / llvm-openmp `_2`, built with **upstream zig 0.17.1**
@@ -95,6 +97,37 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-13 — linux-aarch64 reproduced natively: 5 of 5 byte-identical to CI 48957478115 (commit 4302f08)
+
+Decision 18a, on the new native linux-aarch64 VM on omicron (decision 17a:
+Ubuntu 24.04.5 arm64, QEMU + hvf, 6 vCPU / 16 GiB, `~/vms/linux-arm`, ssh
+port 2224). linux-aarch64 was the only subdir with no independent
+cross-host byte check (decision 10a): until now it was built only by CI.
+
+- Input: `git archive 4302f08` (tar sha256 `5b232154…`), the locked env
+  (`pixi install --locked`) and `scripts/rb-stage.sh` for llvm-zig →
+  lld-zig → flang-zig → flang-rt-zig, `CPU_COUNT=6`.
+- Time: 14:04Z → 15:22Z (llvm-zig 50 min, lld-zig 2 min, flang-zig
+  22 min, flang-rt-zig 4 min).
+- Result: all five `.conda` files have the same sha256 as the CI
+  artifacts, which are the published universe files:
+
+| file | sha256 |
+|---|---|
+| flang-rt-zig-23.1.5-zig_9514942_3 | `5c9a4657…d5112542` |
+| flang-zig-23.1.5-zig_9514942_3 | `fd8334ac…4e3b434a` |
+| lld-zig-23.1.5-zig_9514942_2 | `1f8828c5…135ae30e` |
+| llvm-openmp-23.1.5-zig_9514942_3 | `82edf79a…bfd61bb0` |
+| llvm-zig-23.1.5-zig_d27439d_2 (not published) | `e6cecbc4…17ef6e5b` |
+
+- Before the chain: ci-smoke SMOKE PASS and ci-omp OPENMP PASS in the VM
+  on the published zig_9514942.
+- After: VM stopped and reset to the golden overlay, both omicron locks
+  released, r-zig-pixi-ed and libs told. Log on gamma:
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/vm-linux-arm/chain-4302f08.log`.
+
+All six subdirs of the 4302f08 release now have an independent byte check.
 
 ## 2026-12-13 — release PUBLISHED: lld-zig 2 / flang-zig 3 / flang-rt-zig 3 / llvm-openmp 3 (commit 4302f08, reproducible) on all six subdirs
 

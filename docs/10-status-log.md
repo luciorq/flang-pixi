@@ -23,7 +23,8 @@ release 11.
 llvm-openmp `_3` (commit 4302f08, byte-identical across hosts) are the
 published release (entry 2026-12-13); linux-aarch64 was also reproduced
 natively in the omicron VM, so all six subdirs have a cross-host byte
-check. The 2026-12-07 set below is retained.
+check. The 2026-12-07 set was deleted on 2026-12-14; only the
+builds r-zig 15–17 pin are retained.
 
 **2026-12-07:** the release below is superseded by lld-zig `_1` / flang-zig
 `_2` / flang-rt-zig `_2` / llvm-openmp `_2`, built with **upstream zig 0.17.1**
@@ -97,6 +98,32 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-14 — universe pruned: the 2026-12-07 set deleted (24 files), retain shrunk (decision 19a / 20a)
+
+Decision 19a asked r-zig-pixi-ed which old 23.1.5 builds any installable
+package still pins. Its answer matched universe's repodata (all 7 subdirs):
+the only r-zig builds on universe are 15, 16 and 17;
+r-zig-compilers 15 pins flang-zig `*_0`, 16 and 17 pin flang-zig `*_1`;
+both flang-zig builds pin lld-zig `*_0`; all three pin flang-rt-zig `*_1`.
+llvm-openmp is asked for only as `>=23.1.5 zig_*`. rz-cran is a test
+channel on delta, and the PyPI wheels bundle libomp. flang's own locks pin
+none of these builds.
+
+- `retain` 23.1.5 (commit c09b96d): lld-zig `[0]`, flang-zig `[0, 1]`,
+  flang-rt-zig `[1]`, llvm-openmp `[1]`. llvm-openmp `_1` is not needed
+  by any solve, but r-zig's pixi.lock at the 15–17 commits names it by URL
+  and hash, as do user locks from that time.
+- `scripts/prune-universe.py --apply` (decision 20a):
+  `batchDeletePackageVariants: True`. It deleted lld-zig `_1`, flang-zig `_2`,
+  flang-rt-zig `_2` and llvm-openmp `_2` on all six subdirs.
+- Check: the dry run afterwards shows keep 24, retained 30, delete 0.
+  Deleted file URLs return 404 and kept ones 200. Public repodata still
+  listed the deleted builds right after the delete (the same lag as on
+  upload).
+- r-zig build 18 (wave 18, unpublished) pins the current set. When the
+  user retires r-zig 15–17 from universe, the remaining retain entries can
+  go too.
 
 ## 2026-12-13 — linux-aarch64 reproduced natively: 5 of 5 byte-identical to CI 48957478115 (commit 4302f08)
 

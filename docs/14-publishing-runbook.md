@@ -10,9 +10,10 @@ it is a build-time-only input needed to rebuild flang itself, not to use it.
 ## Status: reproducible release 23.1.5 — PUBLISHED 2026-12-13 (lld-zig 2 / flang-zig 3 / flang-rt-zig 3 / llvm-openmp 3 on all six subdirs)
 
 From CI run 48957478115 (commit 4302f08), byte-identical to independent
-host builds; procedure and checks in docs/10 entry 2026-12-13. Retained:
-the 2026-12-07 set (lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2) and the
-older 23.1.5 entries in `retain`.
+host builds; procedure and checks in docs/10 entry 2026-12-13. Retained (since
+2026-12-14, decision 19a): only what r-zig 15–17 pin, lld 0 / flang 0, 1 /
+flang-rt 1 / llvm-openmp 1; the 2026-12-07 set was pruned (keep 24 /
+retained 30 / delete 24, docs/10 entry 2026-12-14).
 
 | package 23.1.5 (upstream zig 0.17.1) | build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
 |---|---|---|---|---|---|---|---|

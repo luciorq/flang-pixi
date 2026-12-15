@@ -99,6 +99,36 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-15 (CI) — runners to the 26 generation and pixi 0.87.0 (decision 26); LLVM stays 23.1.5 (decision 25a)
+
+- **Decision 25a.** This release stays on LLVM 23.1.5. The move to the
+  newest 23.1.x comes with the next zig bump, unless a 23.1.x fix
+  matters to flang, flang-rt or libomp first. The LLVM version does not
+  follow zig: zig 0.17.1 bundles clang 22.1.8 and only builds our tree
+  (ADR-5 rule: one pinned tarball, tracking conda-forge flang, which is at
+  23.1.7; upstream released 23.1.8 on 2026-12-15).
+- **Versions checked 2026-12-15.** Already latest: actions/checkout
+  v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2,
+  prefix-dev/setup-pixi v0.11.3, rattler-build 0.81.0 (pixi.lock), zig
+  0.17.1, and the windows-2025 / windows-11-arm labels.
+- **Decision 26.** Runner labels ubuntu-24.04 → ubuntu-26.04,
+  ubuntu-24.04-arm → ubuntu-26.04-arm, macos-15-intel → macos-26-intel,
+  macos-15 → macos-26 (build.yml targets and census, test.yml).
+  setup-pixi's pixi-version v0.84.2 → v0.87.0 (build.yml, test.yml,
+  actions/stage). `pixi lock --check` passes with pixi 0.87.0 and the lock
+  is unchanged. The user had already moved every build machine to pixi
+  0.87.0.
+- **omicron linux-arm VM.** New golden from the Ubuntu 26.04 arm64 cloud
+  image (SHA256SUMS verified with gpgv against Ubuntu's cloud-image key)
+  with pixi 0.87.0. The 24.04 golden is kept as
+  `golden/linux-arm64-golden-24.04.qcow2`; `UBUNTU=24.04 scripts/reset.sh`
+  selects it. delta's win2025 VM is r-zig's image (pixi 0.84.2); r-zig
+  updates it in its own runner PR, and until then installing 0.87.0 per run
+  in the overlay is fine with them.
+- **Gate.** The workflow change does not touch the recipes. The new
+  runners must give the same bytes as the old ones before anything built
+  on them is published.
+
 ## 2026-12-15 (later) — next release tested locally; merged to main without a PR (decision 24c); source_date_epoch 1797292800
 
 - **Local test (decision 23a).** flang-rt-zig 4 was built alone from

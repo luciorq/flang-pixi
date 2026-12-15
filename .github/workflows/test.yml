@@ -47,10 +47,10 @@ jobs:
         run: |
           import json, os
           runners = {
-            "linux-64":      "ubuntu-24.04",
-            "linux-aarch64": "ubuntu-24.04-arm",
-            "osx-64":        "macos-15-intel",
-            "osx-arm64":     "macos-15",
+            "linux-64":      "ubuntu-26.04",
+            "linux-aarch64": "ubuntu-26.04-arm",
+            "osx-64":        "macos-26-intel",
+            "osx-arm64":     "macos-26",
             "win-64":        "windows-2025",
             "win-arm64":     "windows-11-arm",
           }
@@ -84,7 +84,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           # the pixi that wrote pixi.lock (bump both together)
-          pixi-version: v0.84.2
+          pixi-version: v0.87.0
           run-install: false
 
       # release:<tag> → download this subdir's assets, index a local channel
@@ -144,7 +144,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           # the pixi that wrote pixi.lock (bump both together)
-          pixi-version: v0.84.2
+          pixi-version: v0.87.0
           run-install: false
       - name: download all assets
         env:

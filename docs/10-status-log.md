@@ -125,9 +125,12 @@ switches to this release.
   selects it. delta's win2025 VM is r-zig's image (pixi 0.84.2); r-zig
   updates it in its own runner PR, and until then installing 0.87.0 per run
   in the overlay is fine with them.
-- **Gate.** The workflow change does not touch the recipes. The new
-  runners must give the same bytes as the old ones before anything built
-  on them is published.
+- **Gate (decision 27a).** The workflow change does not touch the
+  recipes. Run 49560880108 (main 19ed516, old runners, publish=false)
+  finishes as the reference; then this branch runs on the new runners
+  with the same `source_date_epoch` (1797292800), and all six subdirs are
+  compared file by file. Nothing built on the new runners is published
+  before they match.
 
 ## 2026-12-15 (later) — next release tested locally; merged to main without a PR (decision 24c); source_date_epoch 1797292800
 

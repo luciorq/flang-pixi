@@ -144,6 +144,16 @@ W-P12 there).
   a wasm object (`\0asm`); `-S -emit-llvm` has the wasm triple; a COMMON
   block without BLOCK DATA compiles and lowers to `@blk_ = weak`.
 - Rendered on linux-64 (both outputs, 6 patches) and skipped on osx-arm64.
+- **First omega chain (91e2c1f, 2026-12-15T19:00Z):** llvm-zig 3, lld-zig
+  3, flang-zig 5 and flang-rt-zig 5 built and passed their tests by 19:46Z.
+  flang-zig-wasm32 built but failed its first test: `--version` said
+  `Target: x86_64-conda-linux-gnu`. flang's driver reads a target prefix
+  from the program name before any target is registered, so
+  `TargetRegistry::lookupTarget` rejects it and the prefix is ignored;
+  clang's driver registers its targets first. With an explicit
+  `--target=wasm32-unknown-emscripten` the same binary wrote a wasm object.
+  Fix: patch 0006 calls `llvm::InitializeAllTargetInfos()` before
+  `getTargetAndModeFromProgramName` (wasm.yaml only).
 - Next: chain on omega from `git archive` of the branch commit
   (llvm-zig 3 → lld-zig 3 → flang-zig 5 → flang-rt-zig 5 → flang-zig-wasm),
   then r-zig's feat-wasm session reruns its tests (two-file COMMON, R

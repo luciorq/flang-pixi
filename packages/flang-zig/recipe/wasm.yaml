@@ -30,6 +30,7 @@ source:
       - wasm/ef-0003-Specialize-flang-to-target-wasm32-and-wasm64.patch
       - wasm/ef-0004-Predefine-__wasm-macros-from-the-target-triple.patch
       - wasm/0005-flang-wasm-common-weak.patch
+      - wasm/0006-flang-driver-target-from-program-name.patch
   - if: zig_source == "upstream" and build_platform == "linux-64"
     then:
       url: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz

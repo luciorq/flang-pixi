@@ -1,0 +1,29 @@
+flang-zig-wasm (flang-pixi decision 28b, 2026-12-15): the driver takes its
+target from a <triple>-flang program name only when that target is
+registered (ToolChain::getTargetAndModeFromProgramName -> TargetRegistry::
+lookupTarget). clang's driver registers its targets before that lookup;
+flang's does not, so wasm32-unknown-emscripten-flang compiled for the host
+(first omega chain, 2026-12-15: "Target: x86_64-conda-linux-gnu"). Register
+the target infos first. Applied only by wasm.yaml.
+
+--- a/flang/tools/flang-driver/driver.cpp
++++ b/flang/tools/flang-driver/driver.cpp
+@@ -29,6 +29,7 @@
+ #include "llvm/Option/ArgList.h"
+ #include "llvm/Support/CommandLine.h"
+ #include "llvm/Support/InitLLVM.h"
++#include "llvm/Support/TargetSelect.h"
+ #include "llvm/Support/VirtualFileSystem.h"
+ #include "llvm/Support/raw_ostream.h"
+ #include "llvm/TargetParser/Host.h"
+@@ -112,6 +113,10 @@
+   llvm::InitLLVM x(argc, argv);
+   llvm::SmallVector<const char *, 256> args(argv, argv + argc);
+ 
++  // A target prefix in the program name (<triple>-flang) is used only when
++  // the target is registered, as in clang's driver: register the target
++  // infos first, or the prefix is silently ignored.
++  llvm::InitializeAllTargetInfos();
+   clang::driver::ParsedClangName targetandMode =
+       clang::driver::ToolChain::getTargetAndModeFromProgramName(argv[0]);
+   std::string driverPath = getExecutablePath(args[0]);

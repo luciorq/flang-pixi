@@ -101,7 +101,8 @@ switches to this release.
 
 ## 2026-12-15 (wasm) — flang-zig-wasm32 / flang-zig-wasm64 prepared (decisions 28b, 29a; branch feat/flang-wasm)
 
-Not built yet. Request from the r-zig feat-wasm lane (r-zig-pixi PR #85,
+Built and tested locally on omega; not in CI, not published. Request from
+the r-zig feat-wasm lane (r-zig-pixi PR #85,
 `.github/devdocs/feat-wasm/PLAN.md`; user decisions W-P8, W-P9, W-P10,
 W-P12 there).
 
@@ -176,11 +177,24 @@ W-P12 there).
 
   The packages stay in omega `~/rz/flang-wasm/o/linux-64/` for r-zig's
   feat-wasm tests.
-- Next: chain on omega from `git archive` of the branch commit
-  (llvm-zig 3 → lld-zig 3 → flang-zig 5 → flang-rt-zig 5 → flang-zig-wasm),
-  then r-zig's feat-wasm session reruns its tests (two-file COMMON, R
-  4.6.2's 43 Fortran sources, mvtnorm in node) against these packages.
-  CI integration and other hosts come after that.
+- **r-zig feat-wasm tests against these two packages: no difference from
+  emscripten-forge's flang_emscripten-wasm32 23.1.6** (emscripten 6.0.8
+  link, node 26, `-fintrinsic-modules-path` to emscripten-forge's
+  libflang-rt finclude; evidence on gamma
+  `/data/gamma/luciorq/workspaces/temp/r-zig-pixi/wasm/w1/fz/ftest.out`):
+  1. Two-file COMMON without BLOCK DATA, compiled with no `--target` and no
+     wrapper (the program-name rule of 0006): `W blk_` (0x20 / 0x40), the
+     program prints 4.5; the wasm64 IR has `@blk_ = weak` and the
+     wasm64-unknown-emscripten triple.
+  2. R 4.6.2's 43 Fortran sources with an explicit `--target` (the
+     override path): 0 failures. R's lapack, reg-BLAS, lm-tests,
+     d-p-q-r-tests, p-r-random-tests and arith-true give identical output;
+     reg-tests-1d differs only in timings.
+  3. mvtnorm 1.5-0 builds; pmvnorm 0.6501779 / 0.822204 and qmvnorm 1.6322,
+     the same as native r-zig.
+- Next: CI integration (build.yml, linux-64 only, with the byte check
+  against these local packages), after the llvm-openmp 4 release; publish
+  only on the user's word.
 
 ## 2026-12-15 (CI) — runners to the 26 generation and pixi 0.87.0 (decision 26); LLVM stays 23.1.5 (decision 25a)
 

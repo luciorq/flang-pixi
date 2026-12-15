@@ -158,6 +158,24 @@ W-P12 there).
   (clang/tools/driver/driver.cpp `insertTargetAndModeArgs`) and flang's
   never does. Patch 0006 v2 does both, inserting after the `-fc1` check so
   the driver's own frontend calls keep `-fc1` first (wasm.yaml only).
+- **Wasm stage from 3b518df (omega, 20:28–20:45Z): all recipe tests
+  pass** for flang-zig-wasm32 and flang-zig-wasm64 (`Target:
+  wasm<N>-unknown-emscripten` from the program name, `\0asm` objects, the
+  wasm triple in the IR, the COMMON block as `@blk_ = weak`), on top of the
+  91e2c1f packages. sha256 (local, linux-64, not published):
+
+  | package | sha256 |
+  |---|---|
+  | llvm-zig-23.1.5-zig_203c1ce_3 | b8a200df…cb2c |
+  | lld-zig-23.1.5-zig_89e26e6_3 | 8d19d576…9665 |
+  | flang-zig-23.1.5-zig_89e26e6_5 | 500aef7c…fc87 |
+  | flang-rt-zig-23.1.5-zig_89e26e6_5 | 2711f5ad…44d0 |
+  | llvm-openmp-23.1.5-zig_89e26e6_5 | af5ae93c…acdf |
+  | flang-zig-wasm32-23.1.5-zig_89e26e6_0 | 6aa86902…90b6 |
+  | flang-zig-wasm64-23.1.5-zig_89e26e6_0 | bf3e363d…8d8d |
+
+  The packages stay in omega `~/rz/flang-wasm/o/linux-64/` for r-zig's
+  feat-wasm tests.
 - Next: chain on omega from `git archive` of the branch commit
   (llvm-zig 3 → lld-zig 3 → flang-zig 5 → flang-rt-zig 5 → flang-zig-wasm),
   then r-zig's feat-wasm session reruns its tests (two-file COMMON, R

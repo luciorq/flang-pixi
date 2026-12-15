@@ -152,8 +152,12 @@ W-P12 there).
   `TargetRegistry::lookupTarget` rejects it and the prefix is ignored;
   clang's driver registers its targets first. With an explicit
   `--target=wasm32-unknown-emscripten` the same binary wrote a wasm object.
-  Fix: patch 0006 calls `llvm::InitializeAllTargetInfos()` before
-  `getTargetAndModeFromProgramName` (wasm.yaml only).
+  Patch 0006 v1 (be5a667) only called `llvm::InitializeAllTargetInfos()`
+  first; the rebuild (20:00Z) still compiled for the host, because clang's
+  driver also inserts `-target <prefix>` itself
+  (clang/tools/driver/driver.cpp `insertTargetAndModeArgs`) and flang's
+  never does. Patch 0006 v2 does both, inserting after the `-fc1` check so
+  the driver's own frontend calls keep `-fc1` first (wasm.yaml only).
 - Next: chain on omega from `git archive` of the branch commit
   (llvm-zig 3 → lld-zig 3 → flang-zig 5 → flang-rt-zig 5 → flang-zig-wasm),
   then r-zig's feat-wasm session reruns its tests (two-file COMMON, R

@@ -1,10 +1,12 @@
-flang-zig-wasm (flang-pixi decision 28b, 2026-12-15): the driver takes its
-target from a <triple>-flang program name only when that target is
-registered (ToolChain::getTargetAndModeFromProgramName -> TargetRegistry::
-lookupTarget). clang's driver registers its targets before that lookup;
-flang's does not, so wasm32-unknown-emscripten-flang compiled for the host
-(first omega chain, 2026-12-15: "Target: x86_64-conda-linux-gnu"). Register
-the target infos first. Applied only by wasm.yaml.
+flang-zig-wasm (flang-pixi decision 28b, 2026-12-15): let a <triple>-flang
+program name select the target, as clang's driver does
+(clang/tools/driver/driver.cpp: InitializeAllTargets, then
+insertTargetAndModeArgs adds "-target <prefix>"). flang's driver computes the
+prefix with ToolChain::getTargetAndModeFromProgramName but (1) registers no
+target first, so TargetRegistry::lookupTarget rejects every prefix, and (2)
+never adds the -target argument. wasm32-unknown-emscripten-flang compiled for
+the host (omega chains 2026-12-15: "Target: x86_64-conda-linux-gnu").
+Applied only by wasm.yaml.
 
 --- a/flang/tools/flang-driver/driver.cpp
 +++ b/flang/tools/flang-driver/driver.cpp
@@ -16,14 +18,29 @@ the target infos first. Applied only by wasm.yaml.
  #include "llvm/Support/VirtualFileSystem.h"
  #include "llvm/Support/raw_ostream.h"
  #include "llvm/TargetParser/Host.h"
-@@ -112,6 +113,10 @@
+@@ -112,6 +113,9 @@
    llvm::InitLLVM x(argc, argv);
    llvm::SmallVector<const char *, 256> args(argv, argv + argc);
  
-+  // A target prefix in the program name (<triple>-flang) is used only when
-+  // the target is registered, as in clang's driver: register the target
-+  // infos first, or the prefix is silently ignored.
++  // A <triple>-flang program name: the prefix counts only for a registered
++  // target, so register the target infos first (as clang's driver does).
 +  llvm::InitializeAllTargetInfos();
    clang::driver::ParsedClangName targetandMode =
        clang::driver::ToolChain::getTargetAndModeFromProgramName(argv[0]);
    std::string driverPath = getExecutablePath(args[0]);
+@@ -136,6 +140,15 @@
+   }
+ 
+   llvm::StringSet<> savedStrings;
++  // As clang's insertTargetAndModeArgs: a valid target prefix becomes
++  // "-target <triple>" right after the program name, so a --target given on
++  // the command line still overrides it. Placed after the -fc1 check above,
++  // which needs -fc1 at index 1.
++  if (targetandMode.TargetIsValid) {
++    const char *targetArgs[] = {"-target",
++                                saver.save(targetandMode.TargetPrefix).data()};
++    args.insert(args.begin() + 1, std::begin(targetArgs), std::end(targetArgs));
++  }
+   // Handle FCC_OVERRIDE_OPTIONS, used for editing a command line behind the
+   // scenes.
+   if (const char *overrideStr = ::getenv("FCC_OVERRIDE_OPTIONS"))

@@ -99,6 +99,50 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-15 — next release prepared (branch feat/omp-no-host-probes): libomp without host-library probes (22a), no lld-zig on macOS (21a), core v0.3.1 canonicalizer
+
+Not built yet. The test plan is at the end of this entry.
+
+- **libomp host lookups (decision 22a, r-zig request L1).** Measured on
+  gamma 2026-12-14 with LD_DEBUG=libs on the published linux-64
+  llvm-openmp `_3`, and by r-zig in R on omega 2026-12-15. libomp looks up
+  `libarcher.so` (the OMPT default-tool probe in ompt-general.cpp, when the
+  runtime initializes and OMP_TOOL_LIBRARIES is unset; `OMP_TOOL=disabled`
+  stops it) and `libmemkind.so` (`__kmp_init_memkind` in kmp_alloc.cpp, at
+  the first parallel region; no switch). Both use a bare name, so a host
+  copy would load. Strings in the 4302f08 binaries: linux-64 and
+  linux-aarch64 have both; osx-64 and osx-arm64 have libarcher.so only
+  (memkind is compiled out on Darwin); win-64 and win-arm64 have neither.
+  libittnotify is loaded only when INTEL_LIBITTNOTIFY64 is set and stays
+  as it is. libomptarget, hwloc and OMPD were already off.
+  New `packages/flang-rt-zig/recipe/0001-openmp-no-host-library-probes.patch`
+  turns both blocks into `#if 0`. OMPT stays, so tools named in
+  OMP_TOOL_LIBRARIES still load. `LIBOMP_OMPT_SUPPORT=OFF` was rejected
+  because it breaks OMPT tools.
+- **lld-zig on macOS (decision 21a).** flang.cfg has no `-fuse-ld` on
+  macOS, so the flang driver links with Apple's ld and never uses lld-zig.
+  flang-zig's lld-zig run dep is now `if: not osx`. flang-rt-zig got
+  ld64.lld for the macOS libomp dylib link only through that run dep, so
+  it now lists `lld-zig ==23.1.5 *_2` as a direct osx build dep (context
+  `lld_build`).
+- **canonicalize-conda.py = core v0.3.1** (commit 5e37a94, tree hash
+  c9b7f1db…5940): it sorts index.json depends/constrains and the finalized
+  run lists. On the 4302f08 files this changes exactly 8 packages
+  (flang-zig and flang-rt-zig on linux and osx: index.json and
+  rendered_recipe.yaml), checked 2026-12-14.
+- Build numbers: flang-zig 4, flang-rt-zig 4, llvm-openmp 4 (`next_release`).
+  lld-zig stays 2 and llvm-zig is unchanged. `source_date_epoch` is still
+  1796688000; set the new release's value before building it.
+- The recipes render on osx-arm64, linux-64 and win-64: the patch is
+  listed everywhere, and lld-zig is a run dep off macOS and a build dep of
+  flang-rt-zig on macOS only.
+- Test plan: flang-rt-zig-only builds from `git archive <branch commit>`
+  on top of 4302f08's llvm-zig, lld-zig and flang-zig (CI 48957478115
+  artifacts), on omega (linux-64) and omicron (osx-arm64). Then the recipe
+  tests, plus an LD_DEBUG / DYLD_PRINT_LIBRARIES trace through a parallel
+  region that must show no libarcher or libmemkind lookup. Then a CI run on
+  all six subdirs.
+
 ## 2026-12-14 — universe pruned: the 2026-12-07 set deleted (24 files), retain shrunk (decision 19a / 20a)
 
 Decision 19a asked r-zig-pixi-ed which old 23.1.5 builds any installable

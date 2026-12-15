@@ -41,6 +41,10 @@
 context:
   version: "23.1.5"
   major: "23"
+  # lld-zig build the macOS libomp link uses (ld64.lld via zig-ld64-dylib.sh);
+  # keep equal to flang-zig's `lld_build`. Explicit since flang-zig stopped
+  # run-depending on lld-zig on macOS (decision 21a, 2026-12-15).
+  lld_build: "2"
 
 recipe:
   name: flang-rt-zig-split
@@ -49,6 +53,11 @@ recipe:
 source:
   - url: https://github.com/llvm/llvm-project/archive/refs/tags/llvmorg-${{ version }}.tar.gz
     sha256: 70642a7e44e63c0ceff6624e5fd077b87766e4ed0bcd4a3ea8e3ffa3827ba538
+    patches:
+      # No libomp lookups of host libraries by bare name (libarcher.so OMPT
+      # default-tool probe, libmemkind.so probe): decision 22a, r-zig request
+      # L1, docs/10 2026-12-15. flang-pixi patch, not upstream.
+      - 0001-openmp-no-host-library-probes.patch
   # Upstream zig 0.17.1 for the BUILD platform (zig_source == "upstream",
   # docs/19 §6a.1; user decision P38, 2026-12-06): the ziglang.org archive,
   # which rattler-build unpacks (a PyPI .whl it would not, E1). Cross builds
@@ -170,7 +179,10 @@ build:
   #    2026-12-04). Local dev builds carry this number before the release.
   # 3 (next release, not yet released): reproducible builds (docs/10
   #    2026-12-07): -ffile-prefix-map in the zig shims, LLVM_APPEND_VC_REV=OFF.
-  number: 3
+  # 4 (next release, not yet released): libomp without host-library
+  #    probes (0001 patch, decision 22a); lld-zig a direct macOS build dep
+  #    (decision 21a); canonicalize-conda from core v0.3.1.
+  number: 4
 
 outputs:
   # --- the one build: flang-rt + compiler-rt + openmp (build.sh / build.bat) --
@@ -206,6 +218,11 @@ outputs:
         # The Fortran compiler that builds the runtime (and omp_lib.mod). In
         # `build`, not `host`, because it must execute on the build machine.
         - flang-zig ==${{ version }}
+        # macOS: ld64.lld for the libomp dylib link (zig-ld64-dylib.sh);
+        # it used to arrive through flang-zig's run dep (decision 21a).
+        - if: osx
+          then:
+            - lld-zig ==${{ version }} *_${{ lld_build }}
         # Also the build machine's llvm-ml64 for libomp's MASM file on
         # Windows, and llvm-ar/llvm-ranlib on unix (build.sh).
         - llvm-zig ==${{ version }}

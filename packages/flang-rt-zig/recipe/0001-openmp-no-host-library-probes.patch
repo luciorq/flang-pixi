@@ -1,0 +1,37 @@
+flang-pixi patch (decision 22a, 2026-12-15), not an upstream backport.
+libomp looked up two libraries by bare name at run time, so a copy on the
+host's default library path would load into the process (r-zig census,
+LD_DEBUG=libs on linux-64, docs/10 2026-12-15):
+- libarcher.so: the OMPT default-tool probe, when the runtime initializes
+  (in R: at the first parallel region) and OMP_TOOL_LIBRARIES names no
+  tool (Linux and macOS). Removed; OMPT
+  stays, and tools named in OMP_TOOL_LIBRARIES still load.
+- libmemkind.so: the memkind probe in __kmp_init_memkind (Linux shared
+  builds). Removed; memkind memory spaces behave as when it is absent.
+
+--- a/openmp/runtime/src/ompt-general.cpp
++++ b/openmp/runtime/src/ompt-general.cpp
+@@ -364,7 +364,9 @@
+     return ret;
+   }
+ 
+-#if KMP_OS_UNIX
++// flang-pixi: no implicit libarcher.so probe (a host copy found by bare
++// name would load); name it in OMP_TOOL_LIBRARIES to use Archer.
++#if 0
+   { // Non-standard: load archer tool if application is built with TSan
+     const char *fname = "libarcher.so";
+     OMPT_VERBOSE_INIT_PRINT(
+--- a/openmp/runtime/src/kmp_alloc.cpp
++++ b/openmp/runtime/src/kmp_alloc.cpp
+@@ -1462,7 +1462,9 @@
+ 
+ void __kmp_init_memkind() {
+ // as of 2018-07-31 memkind does not support Windows*, exclude it for now
+-#if KMP_OS_UNIX && KMP_DYNAMIC_LIB && !KMP_OS_DARWIN
++// flang-pixi: no libmemkind.so probe (a host copy found by bare name would
++// load); memkind memory spaces fall back as when it is absent.
++#if 0
+   // use of statically linked memkind is problematic, as it depends on libnuma
+   kmp_mk_lib_name = "libmemkind.so";
+   h_memkind = dlopen(kmp_mk_lib_name, RTLD_LAZY);

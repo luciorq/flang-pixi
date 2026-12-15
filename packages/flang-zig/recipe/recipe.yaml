@@ -155,7 +155,10 @@ build:
   #    2026-12-07): user objects keep the source path as given (0001
   #    patch); the build itself maps its directories (-ffile-prefix-map in
   #    the zig shims) and drops the VC revision. Pins lld-zig 2.
-  number: 3
+  # 4 (next release, not yet released): no lld-zig run dep on macOS
+  #    (decision 21a, 2026-12-15); canonicalize-conda from core v0.3.1
+  #    sorts the depends lists. Still pins lld-zig 2 elsewhere.
+  number: 4
   # Reproducible macOS builds (docs/10 2026-12-08): no relinking on osx. Our
   # CMake builds already write relative rpaths and @rpath install names; when
   # rattler-build relinks anyway it re-signs every file, with the host's
@@ -219,7 +222,12 @@ requirements:
     # ships in flang-zig/flang-rt-zig themselves. So the runtime dep is the
     # 56 MiB lld-zig, not the ~3 GiB llvm-zig (which stays build/host-only).
     # See docs/10-status-log.md (2026-08-25).
-    - lld-zig ==${{ version }} *_${{ lld_build }}
+    # Not on macOS (decision 21a, 2026-12-15): flang.cfg has no -fuse-ld
+    # there, so the driver links with Apple's ld (docs/11 §10); pass
+    # -fuse-ld=lld only after installing lld-zig yourself.
+    - if: not osx
+      then:
+        - lld-zig ==${{ version }} *_${{ lld_build }}
     # flang's own driver does independent, GCC-style sysroot/CRT-object
     # discovery at link time (it is a Clang-derived driver, not `zig cc` —
     # zig's bundled-libc trick doesn't apply here). flang.cfg points

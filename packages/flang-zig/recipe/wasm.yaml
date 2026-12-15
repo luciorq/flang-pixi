@@ -1,0 +1,153 @@
+# flang-zig-wasm32 / flang-zig-wasm64: Fortran compilers for WebAssembly
+# (emscripten), built against llvm-zig like flang-zig, with build.sh beside
+# this file (FLANG_WASM_TARGET switches it to the wasm driver-only build).
+#
+# Decision 28b (2026-12-15; r-zig-pixi feat-wasm W-P9/W-P10/W-P12): separate
+# outputs beside flang-zig, which stays the native compiler; linux-64 host
+# only for now. Patch ef-0003 makes the compiler use wasm type sizes for every
+# target, so the wasm compilers cannot be folded into flang-zig. Each package
+# ships one executable named after its target (wasm32-unknown-emscripten-flang,
+# wasm64-unknown-emscripten-flang): the driver takes the target from that
+# name, and nothing clashes with flang-zig's or emscripten-forge's bin/flang.
+# The Fortran runtime for wasm (libflang-rt) and emscripten come from
+# emscripten-forge (decision 29a); these packages only compile (-c).
+#
+# Built with: scripts/rb-stage.sh flang-zig-wasm linux-64
+context:
+  version: "23.1.5"
+
+recipe:
+  name: flang-zig-wasm
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/llvm/llvm-project/archive/refs/tags/llvmorg-${{ version }}.tar.gz
+    sha256: 70642a7e44e63c0ceff6624e5fd077b87766e4ed0bcd4a3ea8e3ffa3827ba538
+    patches:
+      - 0001-flang-keep-source-path-as-given.patch
+      - wasm/ef-0001-Add-CodeGen-target-support-for-wasm32-and-wasm64.patch
+      - wasm/ef-0002-Use-32-bit-indeces-in-FIR-to-LLVM-for-32-bit-targets.patch
+      - wasm/ef-0003-Specialize-flang-to-target-wasm32-and-wasm64.patch
+      - wasm/ef-0004-Predefine-__wasm-macros-from-the-target-triple.patch
+      - wasm/0005-flang-wasm-common-weak.patch
+  - if: zig_source == "upstream" and build_platform == "linux-64"
+    then:
+      url: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+      sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+      target_directory: zig-upstream
+
+build:
+  number: 0
+  skip:
+    - target_platform != "linux-64"
+
+outputs:
+  - package:
+      name: flang-zig-wasm32
+      version: ${{ version }}
+    build:
+      string: zig_${{ hash }}_${{ build_number }}
+      script:
+        env:
+          ZIG_SOURCE: ${{ zig_source }}
+          FLANG_WASM_TARGET: wasm32-unknown-emscripten
+          FLANG_WASM64: "OFF"
+        file: build
+    requirements:
+      build:
+        - if: zig_source == "conda"
+          then:
+            - ${{ compiler('zig') }}
+        - ${{ stdlib('c') }}
+        - cmake >=3.28
+        - ninja <1.13
+        - python
+      host:
+        - llvm-zig ==${{ version }}
+      run:
+        - __glibc >=${{ c_stdlib_version }},<3.0.a0
+      ignore_run_exports:
+        from_package:
+          - llvm-zig
+        by_name:
+          - libcxx
+          - libstdcxx
+          - libgcc
+    tests:
+      - script:
+          - test -x "${PREFIX}/bin/wasm32-unknown-emscripten-flang"
+          - "${PREFIX}/bin/wasm32-unknown-emscripten-flang --version"
+          - "${PREFIX}/bin/wasm32-unknown-emscripten-flang --version | grep -q 'Target: wasm32-unknown-emscripten'"
+          - "${PREFIX}/bin/wasm32-unknown-emscripten-flang -O2 -c hello.f90 -o hello.o"
+          - test "$(od -An -c -N4 hello.o | tr -d ' ')" = '\0asm'
+          - "${PREFIX}/bin/wasm32-unknown-emscripten-flang -S -emit-llvm hello.f90 -o hello.ll"
+          - grep -q 'target triple = "wasm32-unknown-emscripten"' hello.ll
+          - "${PREFIX}/bin/wasm32-unknown-emscripten-flang -O2 -c wasm/common.f90 -o common.o"
+          - "${PREFIX}/bin/wasm32-unknown-emscripten-flang -S -emit-llvm wasm/common.f90 -o common.ll"
+          - grep -q '@blk_ = weak' common.ll
+        files:
+          recipe:
+            - hello.f90
+            - wasm/common.f90
+
+  - package:
+      name: flang-zig-wasm64
+      version: ${{ version }}
+    build:
+      string: zig_${{ hash }}_${{ build_number }}
+      script:
+        env:
+          ZIG_SOURCE: ${{ zig_source }}
+          FLANG_WASM_TARGET: wasm64-unknown-emscripten
+          FLANG_WASM64: "ON"
+        file: build
+    requirements:
+      build:
+        - if: zig_source == "conda"
+          then:
+            - ${{ compiler('zig') }}
+        - ${{ stdlib('c') }}
+        - cmake >=3.28
+        - ninja <1.13
+        - python
+      host:
+        - llvm-zig ==${{ version }}
+      run:
+        - __glibc >=${{ c_stdlib_version }},<3.0.a0
+      ignore_run_exports:
+        from_package:
+          - llvm-zig
+        by_name:
+          - libcxx
+          - libstdcxx
+          - libgcc
+    tests:
+      - script:
+          - test -x "${PREFIX}/bin/wasm64-unknown-emscripten-flang"
+          - "${PREFIX}/bin/wasm64-unknown-emscripten-flang --version | grep -q 'Target: wasm64-unknown-emscripten'"
+          - "${PREFIX}/bin/wasm64-unknown-emscripten-flang -O2 -c hello.f90 -o hello.o"
+          - test "$(od -An -c -N4 hello.o | tr -d ' ')" = '\0asm'
+          - "${PREFIX}/bin/wasm64-unknown-emscripten-flang -S -emit-llvm hello.f90 -o hello.ll"
+          - grep -q 'target triple = "wasm64-unknown-emscripten"' hello.ll
+          - "${PREFIX}/bin/wasm64-unknown-emscripten-flang -O2 -c wasm/common.f90 -o common.o"
+        files:
+          recipe:
+            - hello.f90
+            - wasm/common.f90
+
+about:
+  homepage: https://flang.llvm.org
+  license: Apache-2.0 WITH LLVM-exception
+  license_file: flang/LICENSE.TXT
+  summary: LLVM Flang Fortran compiler for WebAssembly (emscripten), built with zig
+  description: |
+    A flang driver that compiles Fortran to WebAssembly objects (-c) for
+    emscripten, built out-of-tree against llvm-zig with emscripten-forge's
+    wasm patches and a COMMON-block fix. The executable is named after its
+    target (wasm32-unknown-emscripten-flang / wasm64-unknown-emscripten-flang).
+    Link with emscripten; the Fortran runtime is emscripten-forge's libflang-rt.
+  repository: https://github.com/llvm/llvm-project
+
+extra:
+  recipe-maintainers:
+    - luciorq

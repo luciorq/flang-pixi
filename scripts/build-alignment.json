@@ -8,9 +8,12 @@
     "llvm-openmp": 3
   },
   "next_release": {
-    "flang-zig": 4,
-    "flang-rt-zig": 4,
-    "llvm-openmp": 4
+    "lld-zig": 3,
+    "flang-zig": 5,
+    "flang-rt-zig": 5,
+    "llvm-openmp": 5,
+    "flang-zig-wasm32": 0,
+    "flang-zig-wasm64": 0
   },
   "hotfixes": [],
   "retain": {

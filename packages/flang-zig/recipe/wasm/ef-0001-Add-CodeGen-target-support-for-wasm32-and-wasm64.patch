@@ -1,0 +1,80 @@
+From 2ed923c0725d4857ec972439fce2fc87fa9c30c2 Mon Sep 17 00:00:00 2001
+From: Isabel Paredes <isabel.paredes@quantstack.net>
+Date: Wed, 9 Sep 2026 11:36:19 +0200
+Subject: [PATCH 1/7] Add CodeGen target support for wasm32 and wasm64
+
+- Original patch from https://gws.phd/posts/fortran_wasm/
+- wasm32 adaptations by serge-sans-paille
+---
+ flang/lib/Optimizer/CodeGen/Target.cpp | 48 ++++++++++++++++++++++++++
+ 1 file changed, 48 insertions(+)
+
+diff --git a/flang/lib/Optimizer/CodeGen/Target.cpp b/flang/lib/Optimizer/CodeGen/Target.cpp
+index 48946d78d..60da51286 100644
+--- a/flang/lib/Optimizer/CodeGen/Target.cpp
++++ b/flang/lib/Optimizer/CodeGen/Target.cpp
+@@ -1893,6 +1893,46 @@ struct TargetLoongArch64 : public GenericTarget<TargetLoongArch64> {
+ };
+ } // namespace
+ 
++//===----------------------------------------------------------------------===//
++// WebAssembly (wasm32 / wasm64) target specifics.
++//===----------------------------------------------------------------------===//
++
++namespace {
++template <int Width>
++struct TargetWasm : public GenericTarget<TargetWasm<Width>> {
++  using GenericTarget<TargetWasm<Width>>::GenericTarget;
++  using AT = CodeGenSpecifics::Attributes;
++
++  static constexpr int defaultWidth = Width;
++
++  CodeGenSpecifics::Marshalling
++  complexArgumentType(mlir::Location, mlir::Type eleTy) const override {
++    assert(fir::isa_real(eleTy));
++    CodeGenSpecifics::Marshalling marshal;
++    // Use a type that will be translated into LLVM as:
++    // { t, t }   struct of 2 eleTy, byval, align 4
++    auto structTy =
++        mlir::TupleType::get(eleTy.getContext(), mlir::TypeRange{eleTy, eleTy});
++    marshal.emplace_back(fir::ReferenceType::get(structTy),
++                         AT{/*alignment=*/4, /*byval=*/true});
++    return marshal;
++  }
++
++  CodeGenSpecifics::Marshalling
++  complexReturnType(mlir::Location loc, mlir::Type eleTy) const override {
++    assert(fir::isa_real(eleTy));
++    CodeGenSpecifics::Marshalling marshal;
++    // Use a type that will be translated into LLVM as:
++    // { t, t }   struct of 2 eleTy, sret, align 4
++    auto structTy =
++        mlir::TupleType::get(eleTy.getContext(), mlir::TypeRange{eleTy, eleTy});
++    marshal.emplace_back(fir::ReferenceType::get(structTy),
++                         AT{/*alignment=*/4, /*byval=*/false, /*sret=*/true});
++    return marshal;
++  }
++};
++} // namespace
++
+ // Instantiate the overloaded target instance based on the triple value.
+ // TODO: Add other targets to this file as needed.
+ std::unique_ptr<fir::CodeGenSpecifics> fir::CodeGenSpecifics::get(
+@@ -1960,6 +2000,14 @@ std::unique_ptr<fir::CodeGenSpecifics> fir::CodeGenSpecifics::get(
+     return std::make_unique<TargetLoongArch64>(ctx, std::move(trp),
+                                                std::move(kindMap), targetCPU,
+                                                targetFeatures, targetABI, dl);
++  case llvm::Triple::ArchType::wasm32:
++    return std::make_unique<TargetWasm<32>>(ctx, std::move(trp),
++                                            std::move(kindMap), targetCPU,
++                                            targetFeatures, targetABI, dl);
++  case llvm::Triple::ArchType::wasm64:
++    return std::make_unique<TargetWasm<64>>(ctx, std::move(trp),
++                                            std::move(kindMap), targetCPU,
++                                            targetFeatures, targetABI, dl);
+   }
+   TODO(mlir::UnknownLoc::get(ctx), "target not implemented");
+ }
+-- 
+2.55.0
+

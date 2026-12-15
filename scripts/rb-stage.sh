@@ -41,18 +41,27 @@ echo "== rattler-build $pkg -> $target (build $host, test=$test, out=$out)"
 epoch="${SOURCE_DATE_EPOCH:-$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_date_epoch"])' "$root/scripts/build-alignment.json")}"
 [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "rb-stage: no epoch (SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json)" >&2; exit 1; }
 exclude_newer=$(python -c 'import datetime,sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$epoch")
+# Recipes are packages/<pkg>/recipe/recipe.yaml, except flang-zig-wasm: a
+# second recipe beside flang-zig's that reuses its build.sh and variants
+# (decision 28b; outputs flang-zig-wasm32 and flang-zig-wasm64, linux-64).
+recipe_dir="$root/packages/$pkg/recipe"; recipe_file="$recipe_dir/recipe.yaml"; outputs=("$pkg")
+if [[ "$pkg" == flang-zig-wasm ]]; then
+  recipe_dir="$root/packages/flang-zig/recipe"; recipe_file="$recipe_dir/wasm.yaml"
+  outputs=(flang-zig-wasm32 flang-zig-wasm64)
+fi
 rattler-build build --exclude-newer "$exclude_newer" \
-  --recipe "$root/packages/$pkg/recipe/recipe.yaml" \
-  --variant-config "$root/packages/$pkg/recipe/variants.yaml" \
+  --recipe "$recipe_file" \
+  --variant-config "$recipe_dir/variants.yaml" \
   --target-platform "$target" ${bp[@]+"${bp[@]}"} --test "$test" \
   -c "$chan" -c conda-forge --output-dir "$out" "$@"
 # Tripwire: the package must not declare a C-stdlib floor above the recipe's
 # c_stdlib_version (the class of defect the pixi-publish path shipped).
-built=$(ls -t "$out/$target"/${pkg}-*.conda | head -1)
+# <name>-<digit>: flang-zig-* would also match flang-zig-wasm32-*.
+built=""; for o in "${outputs[@]}"; do built="$built $(ls -t "$out/$target"/${o}-[0-9]*.conda | head -1)"; done
 # flang-rt-zig's recipe has a second output since 23.1.5 build 0: libomp.
 [[ "$pkg" == flang-rt-zig ]] && built="$built $(ls -t "$out/$target"/llvm-openmp-[0-9]*.conda | head -1)"
 # shellcheck disable=SC2086
-pixi exec --spec "python>=3.14" --spec pyyaml python "$root/scripts/check-stdlib-floor.py" "$root/packages/$pkg/recipe/variants.yaml" $built
+pixi exec --spec "python>=3.14" --spec pyyaml python "$root/scripts/check-stdlib-floor.py" "$recipe_dir/variants.yaml" $built
 # osx packages are not relinked (recipes: binary_relocation false on osx,
 # docs/10 2026-12-08), so nothing rewrites an absolute load path: check.
 # shellcheck disable=SC2086

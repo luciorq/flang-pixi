@@ -99,6 +99,57 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-15 (wasm) — flang-zig-wasm32 / flang-zig-wasm64 prepared (decisions 28b, 29a; branch feat/flang-wasm)
+
+Not built yet. Request from the r-zig feat-wasm lane (r-zig-pixi PR #85,
+`.github/devdocs/feat-wasm/PLAN.md`; user decisions W-P8, W-P9, W-P10,
+W-P12 there).
+
+- **Decision 28b:** a release of its own on LLVM 23.1.5, after the
+  llvm-openmp 4 release that is in CI now. **Decision 29a:** the wasm
+  Fortran runtime (libflang-rt) and emscripten come from emscripten-forge;
+  flang-pixi builds only the compilers.
+- **Why separate packages.** emscripten-forge's patch 0003 replaces the
+  host `sizeof()` in RTBuilder.h, DescriptorModel.h and DataLayout.h with
+  compile-time wasm sizes (FLANG_WASM64 picks ILP32 or LP64), so a patched
+  flang emits wasm sizes for every target and cannot be the native
+  compiler. flang-zig stays unpatched.
+- **llvm-zig 3 / lld-zig 3:** `llvm_targets_to_build` is now
+  `X86;AArch64;WebAssembly` (the wasm compilers link this LLVM; wasm-ld
+  gets its LTO backend). Every package rebuilds: flang-zig 5, flang-rt-zig
+  5, llvm-openmp 5 (pins lld-zig 3); `next_release` updated.
+- **New recipe `packages/flang-zig/recipe/wasm.yaml`** beside flang-zig's,
+  reusing its build.sh and variants. Outputs `flang-zig-wasm32` and
+  `flang-zig-wasm64` (build 0), linux-64 only (W-P12). Each ships one
+  executable, `bin/<target>-flang` (`wasm32-unknown-emscripten-flang`,
+  `wasm64-unknown-emscripten-flang`); the driver takes its target from that
+  name, and nothing clashes with flang-zig's or emscripten-forge's
+  `bin/flang` or emscripten's `bin/wasm-ld`. Run dep: `__glibc >=2.17`
+  only (emscripten-forge's flang needs glibc 2.43).
+- **Patches (`packages/flang-zig/recipe/wasm/`):** emscripten-forge
+  emscripten-6x `flang_emscripten-wasm` 0001–0004 (ef-*), plus r-zig's
+  COMMON fix as 0005 (uninitialized COMMON and BIND(C) variables become
+  weak definitions on wasm, whose object format has no common symbols;
+  wasm-ld keeps the first weak definition, not the largest). All apply
+  with `git apply` on llvmorg-23.1.5 after our 0001.
+- **build.sh:** `FLANG_WASM_TARGET` switches to the wasm build:
+  `-DFLANG_WASM64=ON|OFF -DFLANG_RUNTIME_F128_MATH_LIB=`, only the
+  `flang` target, installed as `bin/<target>-flang`; no flang-new dedup,
+  no driver config file, zig-toolchain.txt under `share/<package>/`.
+  flang-zig's own build is unchanged when the variable is unset.
+- **rb-stage.sh:** `scripts/rb-stage.sh flang-zig-wasm linux-64` builds
+  both outputs; the package glob is now `<name>-<digit>*`, so flang-zig's
+  never matches flang-zig-wasm32's.
+- Recipe tests: `--version` reports the wasm target; `-c hello.f90` gives
+  a wasm object (`\0asm`); `-S -emit-llvm` has the wasm triple; a COMMON
+  block without BLOCK DATA compiles and lowers to `@blk_ = weak`.
+- Rendered on linux-64 (both outputs, 6 patches) and skipped on osx-arm64.
+- Next: chain on omega from `git archive` of the branch commit
+  (llvm-zig 3 → lld-zig 3 → flang-zig 5 → flang-rt-zig 5 → flang-zig-wasm),
+  then r-zig's feat-wasm session reruns its tests (two-file COMMON, R
+  4.6.2's 43 Fortran sources, mvtnorm in node) against these packages.
+  CI integration and other hosts come after that.
+
 ## 2026-12-15 (CI) — runners to the 26 generation and pixi 0.87.0 (decision 26); LLVM stays 23.1.5 (decision 25a)
 
 - **Decision 25a.** This release stays on LLVM 23.1.5. The move to the

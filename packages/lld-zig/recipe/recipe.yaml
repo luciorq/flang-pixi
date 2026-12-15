@@ -130,7 +130,9 @@ build:
   #    carry this number before the release.
   # 2 (next release, not yet released): reproducible builds (docs/10
   #    2026-12-07): -ffile-prefix-map in the zig shims, LLVM_APPEND_VC_REV=OFF.
-  number: 2
+  # 3 (next release, not yet released): LLVM targets X86;AArch64;WebAssembly
+  #    (decision 28b, 2026-12-15), for the flang-zig-wasm compilers.
+  number: 3
   # Reproducible macOS builds (docs/10 2026-12-08): no relinking on osx. Our
   # CMake builds already write relative rpaths and @rpath install names; when
   # rattler-build relinks anyway it re-signs every file, with the host's

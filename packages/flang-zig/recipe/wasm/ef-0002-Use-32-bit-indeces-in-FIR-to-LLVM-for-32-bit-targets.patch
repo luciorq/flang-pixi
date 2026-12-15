@@ -1,0 +1,65 @@
+From 869496fe667c6d948e88e9eec04357e6d04d095c Mon Sep 17 00:00:00 2001
+From: Isabel Paredes <isabel.paredes@quantstack.net>
+Date: Wed, 9 Sep 2026 11:50:57 +0200
+Subject: [PATCH 2/7] Use 32-bit indeces in FIR-to-LLVM for 32-bit targets
+
+Avoid hard-coded i64 indices and unrealized casts when lowering for
+targets such as wasm32.
+---
+ flang/lib/Optimizer/CodeGen/FIROpPatterns.cpp | 13 +++++++++----
+ flang/lib/Optimizer/CodeGen/TypeConverter.cpp |  7 +++++--
+ 2 files changed, 14 insertions(+), 6 deletions(-)
+
+diff --git a/flang/lib/Optimizer/CodeGen/FIROpPatterns.cpp b/flang/lib/Optimizer/CodeGen/FIROpPatterns.cpp
+index 995a2efba..4c383eb21 100644
+--- a/flang/lib/Optimizer/CodeGen/FIROpPatterns.cpp
++++ b/flang/lib/Optimizer/CodeGen/FIROpPatterns.cpp
+@@ -66,10 +66,15 @@ mlir::Value ConvertFIRToLLVMPattern::integerCast(
+     mlir::Location loc, mlir::ConversionPatternRewriter &rewriter,
+     mlir::Type ty, mlir::Value val, bool fold) const {
+   auto valTy = val.getType();
+-  // If the value was not yet lowered, lower its type so that it can
+-  // be used in getPrimitiveTypeSizeInBits.
+-  if (!mlir::isa<mlir::IntegerType>(valTy))
+-    valTy = convertType(valTy);
++  // If the value was not yet lowered, convert it to the LLVM integer type.
++  if (!mlir::isa<mlir::IntegerType>(valTy)) {
++    mlir::Type llvmValTy = convertType(valTy);
++    if (llvmValTy && llvmValTy != valTy) {
++      val = getTypeConverter()->materializeTargetConversion(rewriter, loc,
++                                                            llvmValTy, val);
++      valTy = llvmValTy;
++    }
++  }
+   auto toSize = mlir::LLVM::getPrimitiveTypeSizeInBits(ty);
+   auto fromSize = mlir::LLVM::getPrimitiveTypeSizeInBits(valTy);
+   if (fold) {
+diff --git a/flang/lib/Optimizer/CodeGen/TypeConverter.cpp b/flang/lib/Optimizer/CodeGen/TypeConverter.cpp
+index 291cd8e17..1dfab66b2 100644
+--- a/flang/lib/Optimizer/CodeGen/TypeConverter.cpp
++++ b/flang/lib/Optimizer/CodeGen/TypeConverter.cpp
+@@ -37,7 +37,8 @@ static mlir::LowerToLLVMOptions MakeLowerOptions(mlir::ModuleOp module) {
+ 
+   auto options = mlir::LowerToLLVMOptions(module.getContext());
+   auto llvmDL = llvm::DataLayout(dataLayoutString);
+-  if (llvmDL.getPointerSizeInBits(0) == 32) {
++  if (llvmDL.getPointerSizeInBits(0) == 32 ||
++      fir::getTargetTriple(module).isArch32Bit()) {
+     // FIXME: Should translateDataLayout in the MLIR layer be doing this?
+     options.overrideIndexBitwidth(32);
+   }
+@@ -169,8 +170,10 @@ mlir::Type LLVMTypeConverter::offsetType() const {
+ }
+ 
+ // i64 can be used to index into aggregates like arrays
++// Index width follows the LLVM lowering options / data layout (i32 on
++// 32-bit targets such as wasm32, i64 otherwise).
+ mlir::Type LLVMTypeConverter::indexType() const {
+-  return mlir::IntegerType::get(&getContext(), 64);
++  return mlir::IntegerType::get(&getContext(), getIndexTypeBitwidth());
+ }
+ 
+ // fir.type<name(p : TY'...){f : TY...}>  -->  llvm<"%name = { ty... }">
+-- 
+2.55.0
+

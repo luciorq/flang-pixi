@@ -63,9 +63,11 @@ c_stdlib_version:
 # This is what unlocks the cross paths: win-64 -> win-arm64 (mandatory,
 # no native toolchain exists), linux-64 -> linux-aarch64 and
 # osx-arm64 -> osx-64 (hardware-optional). NVPTX/AMDGPU still off — no GPU
-# story here.
+# story here. WebAssembly added 2026-12-15 (decision 28b): the
+# flang-zig-wasm32/-wasm64 compilers (packages/flang-zig/recipe/wasm.yaml) build
+# against this LLVM, and wasm-ld gets its LTO backend.
 llvm_targets_to_build:
-  - "X86;AArch64"
+  - "X86;AArch64;WebAssembly"
 
 # Link-step parallelism. LLVM/Flang link steps are the memory hogs; conda-forge
 # builds flang at -j2 for exactly this reason. 1 is the safe default on CI

@@ -339,6 +339,18 @@ for _p in "${BUILD_PREFIX}" "${PREFIX}"; do
   fi
 done
 
+# --- WebAssembly compilers (wasm.yaml; decision 28b, 2026-12-15) -------------
+# FLANG_WASM_TARGET (wasm32-unknown-emscripten / wasm64-unknown-emscripten)
+# selects the wasm build: the source carries emscripten-forge's patches
+# (wasm/ef-0001..0004) and the COMMON fix (wasm/0005); FLANG_WASM64 picks the
+# compile-time type sizes of patch ef-0003; only the driver is built and it is
+# installed as bin/<target>-flang (the driver takes its target from that name).
+# Unset for flang-zig itself, which this block leaves unchanged.
+if [[ -n "${FLANG_WASM_TARGET:-}" ]]; then
+  echo "== flang for ${FLANG_WASM_TARGET} (FLANG_WASM64=${FLANG_WASM64:?FLANG_WASM64 must be ON or OFF}) =="
+  CMAKE_EXTRA+=("-DFLANG_WASM64=${FLANG_WASM64}" "-DFLANG_RUNTIME_F128_MATH_LIB=")
+fi
+
 cmake -G Ninja -S flang -B build \
   ${CMAKE_EXTRA[@]+"${CMAKE_EXTRA[@]}"} \
   -DCMAKE_C_COMPILER="${ZIG_CC}" \
@@ -369,10 +381,15 @@ cmake -G Ninja -S flang -B build \
 
 # Compile parallelism is capped by FLANG_PARALLEL_COMPILE_JOBS inside the flang
 # job pool; the outer -j only governs everything else.
-cmake --build build -j "${CPU_COUNT}"
-cmake --install build
-
-test -x "${PREFIX}/bin/flang"
+if [[ -n "${FLANG_WASM_TARGET:-}" ]]; then
+  cmake --build build -j "${CPU_COUNT}" --target flang
+  install -d "${PREFIX}/bin"
+  install -m 755 "$(readlink -f build/bin/flang)" "${PREFIX}/bin/${FLANG_WASM_TARGET}-flang"
+else
+  cmake --build build -j "${CPU_COUNT}"
+  cmake --install build
+  test -x "${PREFIX}/bin/flang"
+fi
 
 MAJOR_VER="${PKG_VERSION%%.*}"
 
@@ -387,7 +404,9 @@ MAJOR_VER="${PKG_VERSION%%.*}"
 # duplicate). See docs/10-status-log.md.
 flang_new="${PREFIX}/bin/flang-new"
 flang_versioned="${PREFIX}/bin/flang-${MAJOR_VER}"
-if [[ -f "${flang_new}" && -f "${flang_versioned}" ]] && cmp -s "${flang_new}" "${flang_versioned}"; then
+if [[ -n "${FLANG_WASM_TARGET:-}" ]]; then
+  :  # wasm build: one executable, nothing to deduplicate
+elif [[ -f "${flang_new}" && -f "${flang_versioned}" ]] && cmp -s "${flang_new}" "${flang_versioned}"; then
   rm -f "${flang_new}"
   ln -s "$(basename "${flang_versioned}")" "${flang_new}"
   echo "flang-new deduplicated -> $(basename "${flang_versioned}")"
@@ -438,7 +457,10 @@ fi
 # builtins library, which flang-rt-zig (stage 3) builds alongside flang-rt —
 # see that package's build.sh for the COMPILER_RT_BUILD_CRT=ON side. Found
 # via `pixi run smoke`'s first real link+run; see docs/10-status-log.md.
-if [[ -n "${CONDA_TOOLCHAIN_HOST:-}" ]]; then
+# The wasm compilers get no config file: they only compile (-c); emscripten
+# links, and the caller points -fintrinsic-modules-path at emscripten-forge's
+# libflang-rt modules.
+if [[ -n "${CONDA_TOOLCHAIN_HOST:-}" && -z "${FLANG_WASM_TARGET:-}" ]]; then
   cfg="${PREFIX}/bin/${CONDA_TOOLCHAIN_HOST}-flang.cfg"
   {
     echo '$-Wl,-L,<CFGDIR>/../lib'
@@ -491,14 +513,15 @@ check_glibc_ceiling() {
 }
 if [[ "${target_platform}" == linux-* ]]; then
   ZIG_GLIBC_FLOOR="${ZIG_GLIBC_FLOOR:-2.17}"
-  for c in "${PREFIX}/bin/flang-new" "${PREFIX}"/bin/flang-[0-9]*; do
+  for c in "${PREFIX}/bin/flang-new" "${PREFIX}"/bin/flang-[0-9]* "${PREFIX}/bin/${FLANG_WASM_TARGET:-none}-flang"; do
     [[ -f "$c" ]] && check_glibc_ceiling "$c"
   done
 fi
 
 # Record the exact zig toolchain this package was built with — the audit
 # trail for zig-feedstock coupling issues (docs/13).
-mkdir -p "${PREFIX}/share/flang-zig"
+_tc_dir="${PREFIX}/share/${PKG_NAME:-flang-zig}"   # flang-zig, flang-zig-wasm32, flang-zig-wasm64
+mkdir -p "${_tc_dir}"
 {
   echo "zig_source=${ZIG_SOURCE:-conda}"
   if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
@@ -506,7 +529,7 @@ mkdir -p "${PREFIX}/share/flang-zig"
   fi
   echo "zig_conda_package=$(ls "${BUILD_PREFIX}"/conda-meta/zig*_*.json 2>/dev/null | xargs -rn1 basename | tr '\n' ' ')"
   echo "zig_abi_target=${ZIG_LINUX_ABI_TARGET:-wrapper-default}"
-} > "${PREFIX}/share/flang-zig/zig-toolchain.txt"
+} > "${_tc_dir}/zig-toolchain.txt"
 
 # --- tripwires (docs/18 §6.6, docs/16): load-time deps = libc only; macOS floor kept
 # Fail here, not at a consumer's load: (1) every ELF / Mach-O under $PREFIX

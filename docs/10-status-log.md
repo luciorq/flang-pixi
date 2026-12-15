@@ -99,6 +99,40 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-15 (later) — next release tested locally; merged to main without a PR (decision 24c); source_date_epoch 1797292800
+
+- **Local test (decision 23a).** flang-rt-zig 4 was built alone from
+  `git archive 356a790`, on top of 4302f08's llvm-zig, lld-zig and
+  flang-zig (CI 48957478115 artifacts), on omega (linux-64) and omicron
+  (osx-arm64). Both builds passed all recipe tests, including the OpenMP
+  ones (omp_many_args). The macOS build env took lld-zig `zig_305a1c2_2`
+  from the new direct build dep.
+- **Trace.** A ctypes `__kmpc_fork_call` parallel region with
+  OMP_TOOL_VERBOSE_INIT=stdout and LD_DEBUG=libs (linux):
+
+  | Check | published `_3` | new `_4` |
+  |---|---|---|
+  | linux-64 libarcher.so lookup | yes | no |
+  | linux-64 libmemkind.so lookup | yes | no |
+  | osx-arm64 libarcher.so lookup | yes | no |
+  | probe strings in libomp | present | absent |
+  | OMP_TOOL_LIBRARIES tool still opened (linux-64) | yes | yes |
+
+  New llvm-openmp sha256: linux-64 0345077…b4b, osx-arm64 1a428ea…db5
+  (test builds only, stamped with the old epoch; not published).
+- **rattler-build exclude-newer.** The cutoff from `source_date_epoch`
+  excludes a package whose timestamp equals the cutoff in every channel
+  except rattler-build's own output dir. A single-package build from
+  prebuilt inputs must copy the inputs into the output dir and index it;
+  a local channel alone fails with "excluded because the package is
+  uploaded after the cutoff date". TZ=UTC does not change this.
+- **CI run 49534311013** (six targets, publish=false) was cancelled by the
+  user during llvm-zig osx-64; the jobs that finished (census, llvm-zig
+  linux-64 / linux-aarch64 / osx-arm64 / win-64) were green.
+- **Decision 24c:** the branch goes to main by a local merge, no PR.
+- `source_date_epoch` is now 1797292800 (2026-12-15T00:00:00Z). The
+  release build must come from the commit that carries it.
+
 ## 2026-12-15 — next release prepared (branch feat/omp-no-host-probes): libomp without host-library probes (22a), no lld-zig on macOS (21a), core v0.3.1 canonicalizer
 
 Not built yet. The test plan is at the end of this entry.
@@ -132,7 +166,8 @@ Not built yet. The test plan is at the end of this entry.
   rendered_recipe.yaml), checked 2026-12-14.
 - Build numbers: flang-zig 4, flang-rt-zig 4, llvm-openmp 4 (`next_release`).
   lld-zig stays 2 and llvm-zig is unchanged. `source_date_epoch` is still
-  1796688000; set the new release's value before building it.
+  1796688000; set the new release's value before building it (done in the
+  entry above: 1797292800).
 - The recipes render on osx-arm64, linux-64 and win-64: the patch is
   listed everywhere, and lld-zig is a run dep off macOS and a build dep of
   flang-rt-zig on macOS only.

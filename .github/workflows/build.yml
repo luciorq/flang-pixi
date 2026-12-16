@@ -56,6 +56,7 @@ jobs:
       matrix: ${{ steps.m.outputs.matrix }}
       has_win_arm64: ${{ steps.m.outputs.has_win_arm64 }}
       has_native: ${{ steps.m.outputs.has_native }}
+      has_linux64: ${{ steps.m.outputs.has_linux64 }}
     steps:
       - id: m
         shell: python
@@ -84,6 +85,7 @@ jobs:
               f.write(f"matrix={json.dumps(m)}\n")
               f.write(f"has_win_arm64={'true' if has_arm else 'false'}\n")
               f.write(f"has_native={'true' if native else 'false'}\n")
+              f.write(f"has_linux64={'true' if 'linux-64' in native else 'false'}\n")
 
   # ---------------------------------------------------------------------------
   census:
@@ -208,6 +210,24 @@ jobs:
           target: ${{ matrix.target }}
           artifact: channel-${{ matrix.target }}
 
+  # flang-zig-wasm32 / flang-zig-wasm64 (decision 28b): linux-64 only, from
+  # packages/flang-zig/recipe/wasm.yaml against this run's llvm-zig. After
+  # flang-rt, so its re-upload of channel-linux-64 never races another
+  # stage's upload of the same artifact.
+  wasm:
+    name: 4 flang-zig-wasm (linux-64)
+    needs: [plan, flang-rt]
+    if: ${{ needs.plan.outputs.has_linux64 == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/stage
+        with:
+          package: flang-zig-wasm
+          target: linux-64
+          artifact: channel-linux-64
+
   smoke:
     name: smoke (${{ matrix.target }})
     needs: [plan, flang-rt]
@@ -280,8 +300,9 @@ jobs:
   # ---------------------------------------------------------------------------
   publish:
     name: publish to prefix.dev universe
-    needs: [plan, smoke]
-    if: ${{ inputs.publish && github.event_name == 'workflow_dispatch' }}
+    # wasm: skipped (not failed) when linux-64 is not a target
+    needs: [plan, smoke, wasm]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && inputs.publish && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8.0.2
@@ -312,7 +333,7 @@ jobs:
           import json, os, sys, urllib.request
           want = set(open("uploaded.txt").read().split())
           have = set()
-          for name in ("lld-zig", "flang-zig", "flang-rt-zig", "llvm-openmp"):
+          for name in ("lld-zig", "flang-zig", "flang-rt-zig", "llvm-openmp", "flang-zig-wasm32", "flang-zig-wasm64"):
               q = {"query": '{ channel(name:"universe") { packages(filters:{name:{eq:"%s"}}, limit:1) { page { variants(includeHidden:true, limit:100) { page { filename hidden activeQuarantines { reason } } } } } } }' % name}
               req = urllib.request.Request("https://prefix.dev/api/graphql", data=json.dumps(q).encode(),
                                            headers={"Authorization": "Bearer " + os.environ["PREFIX_API_KEY"], "Content-Type": "application/json"})

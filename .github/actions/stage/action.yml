@@ -76,9 +76,15 @@ runs:
           setarch "$(uname -m)" -R true || { echo "setarch -R refused (decision 30a)" >&2; exit 1; }
           norand="setarch $(uname -m) -R"
         fi
+        # flang-zig-wasm: a second recipe beside flang-zig's (decision 28b)
+        recipe=packages/${{ inputs.package }}/recipe/recipe.yaml
+        variants=packages/${{ inputs.package }}/recipe/variants.yaml
+        if [ "${{ inputs.package }}" = flang-zig-wasm ]; then
+          recipe=packages/flang-zig/recipe/wasm.yaml; variants=packages/flang-zig/recipe/variants.yaml
+        fi
         $norand pixi run -- rattler-build build --exclude-newer "$exclude_newer" \
-          --recipe packages/${{ inputs.package }}/recipe/recipe.yaml \
-          --variant-config packages/${{ inputs.package }}/recipe/variants.yaml \
+          --recipe "$recipe" \
+          --variant-config "$variants" \
           --target-platform ${{ inputs.target }} $bp \
           --test ${{ inputs.test }} \
           -c "$chan" -c conda-forge \
@@ -89,20 +95,26 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        built=$(ls -t "$OUT/${{ inputs.target }}"/${{ inputs.package }}-*.conda | head -1)
+        # <name>-<digit>: flang-zig-* would also match flang-zig-wasm32-*.
+        outs="${{ inputs.package }}"
+        [[ "$outs" == flang-zig-wasm ]] && outs="flang-zig-wasm32 flang-zig-wasm64"
+        built=""; for o in $outs; do built="$built $(ls -t "$OUT/${{ inputs.target }}"/${o}-[0-9]*.conda | head -1)"; done
         # flang-rt-zig's recipe has a second output since 23.1.5 build 0: libomp.
         if [[ "${{ inputs.package }}" == flang-rt-zig ]]; then
           built="$built $(ls -t "$OUT/${{ inputs.target }}"/llvm-openmp-[0-9]*.conda | head -1)"
         fi
+        vdir=${{ inputs.package }}; [[ "$vdir" == flang-zig-wasm ]] && vdir=flang-zig
         # shellcheck disable=SC2086
         pixi exec --spec "python>=3.14" --spec pyyaml python scripts/check-stdlib-floor.py \
-          packages/${{ inputs.package }}/recipe/variants.yaml $built
+          packages/$vdir/recipe/variants.yaml $built
 
     - name: canonicalize (reproducible packages, docs/10 2026-12-07)
       shell: bash
       run: |
         set -euo pipefail
-        built=$(ls -t "$OUT/${{ inputs.target }}"/${{ inputs.package }}-*.conda | head -1)
+        outs="${{ inputs.package }}"
+        [[ "$outs" == flang-zig-wasm ]] && outs="flang-zig-wasm32 flang-zig-wasm64"
+        built=""; for o in $outs; do built="$built $(ls -t "$OUT/${{ inputs.target }}"/${o}-[0-9]*.conda | head -1)"; done
         if [[ "${{ inputs.package }}" == flang-rt-zig ]]; then
           built="$built $(ls -t "$OUT/${{ inputs.target }}"/llvm-openmp-[0-9]*.conda | head -1)"
         fi

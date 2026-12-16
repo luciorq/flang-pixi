@@ -49,7 +49,19 @@ if [[ "$pkg" == flang-zig-wasm ]]; then
   recipe_dir="$root/packages/flang-zig/recipe"; recipe_file="$recipe_dir/wasm.yaml"
   outputs=(flang-zig-wasm32 flang-zig-wasm64)
 fi
-rattler-build build --exclude-newer "$exclude_newer" \
+# Decision 30a (2026-12-16): on linux, no address-space randomization for the
+# whole build tree. zig 0.17.1's x86_64 codegen can depend on addresses (libs
+# S8-F59: libssh kex.c at -O3 gave one of two objects, ~1 compile in 6 with
+# ASLR on, 30 of 30 identical with it off). setarch -R sets
+# ADDR_NO_RANDOMIZE, which every child process inherits. A host that refuses
+# it (e.g. Docker's default seccomp profile) stops the build rather than
+# building with ASLR silently on. macOS and Windows: unchanged.
+norand=()
+if [[ "$(uname -s)" == Linux ]]; then
+  setarch "$(uname -m)" -R true || { echo "rb-stage: setarch -R refused on this host (decision 30a)" >&2; exit 1; }
+  norand=(setarch "$(uname -m)" -R)
+fi
+${norand[@]+"${norand[@]}"} rattler-build build --exclude-newer "$exclude_newer" \
   --recipe "$recipe_file" \
   --variant-config "$recipe_dir/variants.yaml" \
   --target-platform "$target" ${bp[@]+"${bp[@]}"} --test "$test" \

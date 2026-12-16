@@ -70,7 +70,13 @@ runs:
         # solver sees conda-forge as of the release epoch (scripts/rb-stage.sh)
         epoch="${SOURCE_DATE_EPOCH:-$(pixi run python -c 'import json; print(json.load(open("scripts/build-alignment.json"))["source_date_epoch"])')}"
         exclude_newer=$(pixi run python -c 'import datetime,sys; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$epoch")
-        pixi run -- rattler-build build --exclude-newer "$exclude_newer" \
+        # decision 30a: no ASLR for the linux build tree (scripts/rb-stage.sh)
+        norand=""
+        if [ "$RUNNER_OS" = Linux ]; then
+          setarch "$(uname -m)" -R true || { echo "setarch -R refused (decision 30a)" >&2; exit 1; }
+          norand="setarch $(uname -m) -R"
+        fi
+        $norand pixi run -- rattler-build build --exclude-newer "$exclude_newer" \
           --recipe packages/${{ inputs.package }}/recipe/recipe.yaml \
           --variant-config packages/${{ inputs.package }}/recipe/variants.yaml \
           --target-platform ${{ inputs.target }} $bp \

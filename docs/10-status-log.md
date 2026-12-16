@@ -99,6 +99,30 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-16 — linux builds run without ASLR (decision 30a; branch feat/flang-wasm)
+
+- **Why.** libs found that zig 0.17.1's x86_64 code generation can depend on
+  memory addresses (libs S8-F59). libssh's kex.c at -O3 compiles to one of two
+  objects, the same SSE sequence with xmm registers swapped (11 bytes, same
+  size). It flipped in 7 of 40 compiles with ASLR on, and was 30 of 30
+  identical with `setarch -R`. The old runners already alternated: libs #33's
+  PR and main runs gave different win-64 libssh.a. flang-pixi hasn't seen it
+  yet (omega vs CI 5/5 on 2026-12-13; runner check 14/14 so far), but the
+  LLVM/flang builds compile far more code.
+- **Change.** `scripts/rb-stage.sh` and `.github/actions/stage/action.yml`
+  run rattler-build under `setarch "$(uname -m)" -R` on linux.
+  ADDR_NO_RANDOMIZE is inherited by every child (zig, cmake, the shims), so
+  it covers more than libs' wrapper-only rule (zig-toolchain-core v0.3.3
+  `address_space`, tag e6c5c75, tree hash 3536cd04…0388; decision 30b, not
+  taken). A host that refuses the personality stops the build instead of
+  building with ASLR on. macOS and Windows are unchanged.
+- Limits: repeatable on one host and environment; a different environment
+  size or kernel layout can still settle on the other variant, so the
+  cross-host byte checks stay.
+- Lands with the wasm release, after the llvm-openmp 4 release and the
+  runner byte check (run 49698571703). Its gate is the usual one: CI against
+  a local omega build, file by file.
+
 ## 2026-12-15 (wasm) — flang-zig-wasm32 / flang-zig-wasm64 prepared (decisions 28b, 29a; branch feat/flang-wasm)
 
 Built and tested locally on omega; not in CI, not published. Request from

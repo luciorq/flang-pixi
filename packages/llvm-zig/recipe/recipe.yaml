@@ -140,6 +140,13 @@ build:
   # 3 (next release, not yet released): LLVM targets X86;AArch64;WebAssembly
   #    (decision 28b, 2026-12-15), for the flang-zig-wasm compilers.
   number: 3
+  # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
+  # build env's python and byte-compiles shipped .py files in rattler-build's
+  # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,
+  # runner byte check 2026-12-16); native builds made none.
+  python:
+    skip_pyc_compilation:
+      - "**/*.py"
   # Reproducible macOS builds (docs/10 2026-12-08): no relinking on osx. Our
   # CMake builds already write relative rpaths and @rpath install names; when
   # rattler-build relinks anyway it re-signs every file, with the host's

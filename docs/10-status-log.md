@@ -99,6 +99,23 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-16 — no .pyc in any package (decision 33a; branch feat/flang-wasm)
+
+- **Why.** The runner byte check (main's docs/10, 2026-12-16 gate result)
+  found the only run-to-run difference in win-arm64 llvm-zig: 20 `.pyc`
+  files whose `co_filename` embeds rattler-build's random packaging dir
+  (`...\Temp\llvm-zig<6 random chars>\...`). That llvm-zig's sha256 then
+  shows up in the rendered recipes of every win-arm64 package built on it.
+  Only the cross build makes `.pyc`: rattler-build finds the build env's
+  python there; the native packages have none.
+- **Change.** `build.python.skip_pyc_compilation: ["**/*.py"]` in all five
+  recipes (llvm-zig, lld-zig, flang-zig, flang-rt-zig, wasm.yaml). Every
+  recipe has `python` in its build env, so each could hit this. Rendered on
+  linux-64: present in every output (flang-rt-zig's two, wasm.yaml's two).
+- Effect: win-arm64 llvm-zig ships its `.py` files without `.pyc`, as the
+  native subdirs already do. Lands with the wasm release; its CI run is
+  the check that win-arm64 is byte-stable from run to run.
+
 ## 2026-12-16 — linux builds run without ASLR (decision 30a; branch feat/flang-wasm)
 
 - **Why.** libs found that zig 0.17.1's x86_64 code generation can depend on

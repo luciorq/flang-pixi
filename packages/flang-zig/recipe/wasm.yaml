@@ -39,6 +39,13 @@ source:
 
 build:
   number: 0
+  # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
+  # build env's python and byte-compiles shipped .py files in rattler-build's
+  # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,
+  # runner byte check 2026-12-16); native builds made none.
+  python:
+    skip_pyc_compilation:
+      - "**/*.py"
   skip:
     - target_platform != "linux-64"
 

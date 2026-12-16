@@ -104,6 +104,39 @@ switches to this release.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
 
+## 2026-12-16 (later) — wasm release gate scope, clean-up (decisions 34c, 35b, 36a/b, 37b)
+
+- **Omega chain from 38c9ef8 (16:30–17:29Z): CF-RESULT=0**, all 7 linux-64
+  packages built and passed their recipe tests (llvm-zig 27 min, lld-zig
+  2, flang-zig 10, flang-rt-zig 3, flang-zig-wasm 17). sha256 list on gamma:
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/wasm-release/omega.sha256`.
+  CI run 49848253776 (0a35a50, six targets, publish=false; the recipes are
+  the same as 38c9ef8) is the other side of the byte check.
+- **Decision 34c:** the release gate compares CI with omega on linux-64
+  only. The wasm compilers are linux-64 packages, and the other subdirs
+  change only by the epoch, 30a (linux) and 33a.
+- **Decision 35b:** no second CI run for win-arm64. The `.pyc` cause is
+  explained file by file (runner check above), and 33a removes it.
+- **Decision 36a:** the omicron VM's 24.04 golden, its efivars and the 24.04
+  cloud image are deleted (also on gamma, with `scripts.bak-2404/` and
+  `seed.bak-2404/`). README and `scripts/common.sh` now describe one golden.
+- **Decision 36b, and merged leftovers:**
+  - omega `~/rz/flang-wasm`: the first wasm chain's `o/`, the extracted
+    tree, three old source tars and the old chain scripts/logs are removed.
+    `o-38c9ef8/`, `repo-38c9ef8.tar` and the caches stay.
+  - gamma: the CI downloads of 48957478115 and of the runner check are
+    removed (checksum lists and `publish-18.txt` kept). So are the package
+    copies in `flang-pixi-e6/` and `flang-pixi-fold-fix/` (their logs and
+    evidence, which the entries cite, stay) and the unreferenced scratch
+    dirs (`-e3-seed`, `-e5check`, `-zigsrc`, `-zigup`, `-wasm`).
+  - Local branches `ci/runners-2026-12` and `feat/omp-no-host-probes`
+    deleted (both merged). The remote copies, plus
+    `fix/win-crt-private-cache`, are for the user to delete.
+- **Decision 37b:** omega's `/usr/local/bin/pixi` (0.84.2) stays as it is
+  and is never used. Build scripts call the user-installed
+  `~/.pixi/bin/pixi` and otherwise only tools from environments whose
+  provenance flang-pixi controls (pixi.lock); no system-wide tools.
+
 ## 2026-12-16 — wasm release: main merged in, source_date_epoch 1797379200 (branch feat/flang-wasm)
 
 - main (the published `_4` release, the runner move) merged into

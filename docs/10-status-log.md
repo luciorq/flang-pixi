@@ -131,6 +131,30 @@ switches to this release.
   with the same `source_date_epoch` (1797292800), and all six subdirs are
   compared file by file. Nothing built on the new runners is published
   before they match.
+- **Gate result (2026-12-16).** Run 49698571703 (this branch, a9628c8, new
+  runners, publish=false, all jobs green) against 49560880108: **25 of 30
+  `.conda` files byte-identical**, all five native subdirs (llvm-zig,
+  lld-zig, flang-zig, flang-rt-zig, llvm-openmp on linux-64,
+  linux-aarch64, osx-64, osx-arm64, win-64). The 5 win-arm64 files differ,
+  and not because of the runners: that cross job runs on windows-2025 in
+  both runs.
+  - Root: win-arm64 llvm-zig (unpublished) carries 20 `.pyc` files
+    (libscanbuild, libear, clang-format, opt-viewer, scan-view) whose
+    `co_filename` embeds rattler-build's random packaging dir
+    (`C:\Users\RUNNER~1\AppData\Local\Temp\llvm-zig<6 random chars>\...`).
+    6 bytes differ in each, at the same size, plus `info/paths.json`.
+    The native llvm-zig packages have no `.pyc` at all: rattler-build only
+    finds a python to byte-compile with in the cross build (`python` is in
+    the build env, and build != target).
+  - lld-zig, flang-zig, flang-rt-zig and llvm-openmp for win-arm64: every
+    payload file is identical. Only `info/recipe/rendered_recipe.yaml`
+    differs, at the same size: it records the win-arm64 llvm-zig's sha256,
+    md5 and size from the build env.
+  - Pre-existing, so it predates the runner move. Every earlier
+    win-arm64 cross build had the same random directory in it.
+  - Comparison files on gamma:
+    `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/runner-check/`
+    (`old.sha256`, `new.sha256`, both downloaded runs).
 
 ## 2026-12-15 (later) — next release tested locally; merged to main without a PR (decision 24c); source_date_epoch 1797292800
 

@@ -3,15 +3,11 @@
   "version": "23.1.5",
   "release": {
     "lld-zig": 2,
-    "flang-zig": 3,
-    "flang-rt-zig": 3,
-    "llvm-openmp": 3
-  },
-  "next_release": {
     "flang-zig": 4,
     "flang-rt-zig": 4,
     "llvm-openmp": 4
   },
+  "next_release": {},
   "hotfixes": [],
   "retain": {
     "23.1.5": {
@@ -20,13 +16,16 @@
       ],
       "flang-zig": [
         0,
-        1
+        1,
+        3
       ],
       "flang-rt-zig": [
-        1
+        1,
+        3
       ],
       "llvm-openmp": [
-        1
+        1,
+        3
       ]
     }
   },

@@ -19,6 +19,11 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2026-12-16:** flang-zig `_4` / flang-rt-zig `_4` / llvm-openmp `_4`
+with lld-zig `_2` (main 19ed516, CI run 49560880108) are the published
+release (entry 2026-12-16): libomp without host-library probes, no lld-zig
+on macOS, core v0.3.1 canonicalizer. The `_3` set stays (retain).
+
 **2026-12-13:** lld-zig `_2` / flang-zig `_3` / flang-rt-zig `_3` /
 llvm-openmp `_3` (commit 4302f08, byte-identical across hosts) are the
 published release (entry 2026-12-13); linux-aarch64 was also reproduced
@@ -98,6 +103,42 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-16 — release PUBLISHED: flang-zig 4 / flang-rt-zig 4 / llvm-openmp 4 (main 19ed516, CI run 49560880108); runner move merged (decisions 31a, 32a)
+
+- **Decision 31a:** `ci/runners-2026-12` merged into main without a PR
+  (fast-forward; CI files and docs only). The gate is in the CI entry
+  below: 25 of 30 identical, the 5 win-arm64 differences come only from
+  llvm-zig's `.pyc` paths (fixed for the next release on feat/flang-wasm,
+  decision 33a).
+- **Decision 32a:** publish the 18 files of run 49560880108 (old runners,
+  the release commit 19ed516): flang-zig, flang-rt-zig and llvm-openmp
+  `_4` on all six subdirs. lld-zig stays the published `_2` (2026-12-13):
+  CI's rebuild of `_2` has different bytes (new epoch, new canonicalizer)
+  and was not uploaded; never llvm-zig. The five native subdirs are
+  byte-identical across two independent CI runs (49560880108 and
+  49698571703).
+- **Before:** publish preflight on gamma GO (token valid, pixi.lock
+  476cf5fb in sync, rattler-build 0.81.0). Each file's `info/index.json`
+  checked (subdir, 23.1.5, build `_4`, `zig_` string); no `_4` on universe
+  before the upload.
+- **Ran (gamma):** `pixi run rattler-build -v upload prefix --channel
+  universe --skip-existing <18 files>` from the downloaded run; it printed
+  nothing, rc 0.
+- **After:** all 18 files downloaded back from universe have the CI
+  sha256s (18 of 18). `scripts/check-build-alignment.py` against the live
+  channel: lld-zig `_2`, flang-zig / flang-rt-zig / llvm-openmp `_4` on
+  every subdir, build alignment OK.
+- `scripts/build-alignment.json`: `release` = lld 2 / flang 4 / flang-rt
+  4 / llvm-openmp 4, `next_release` = {} (feat/flang-wasm sets its own),
+  `retain` gains flang-zig, flang-rt-zig and llvm-openmp `_3`. No
+  published r-zig build pins `_3` (r-zig-compilers _15 pins flang-zig `_0`
+  and flang-rt-zig `_1`, _16/_17 flang-zig `_1` and flang-rt-zig `_1`), but
+  r-zig's unreleased build 18 and wave 19 pin `_3` exactly (pixi.lock
+  4fc10982). Keep `_3` until an r-zig release ships on `_4` or r-zig's user
+  drops it; r-zig-pixi-ed reports when that changes.
+- File list:
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/runner-check/publish-18.txt`.
 
 ## 2026-12-15 (CI) — runners to the 26 generation and pixi 0.87.0 (decision 26); LLVM stays 23.1.5 (decision 25a)
 

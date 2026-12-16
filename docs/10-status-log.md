@@ -19,6 +19,11 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2026-12-16:** flang-zig `_4` / flang-rt-zig `_4` / llvm-openmp `_4`
+with lld-zig `_2` (main 19ed516, CI run 49560880108) are the published
+release (entry 2026-12-16): libomp without host-library probes, no lld-zig
+on macOS, core v0.3.1 canonicalizer. The `_3` set stays (retain).
+
 **2026-12-13:** lld-zig `_2` / flang-zig `_3` / flang-rt-zig `_3` /
 llvm-openmp `_3` (commit 4302f08, byte-identical across hosts) are the
 published release (entry 2026-12-13); linux-aarch64 was also reproduced
@@ -98,6 +103,19 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-16 — wasm release: main merged in, source_date_epoch 1797379200 (branch feat/flang-wasm)
+
+- main (the published `_4` release, the runner move) merged into
+  feat/flang-wasm. `build-alignment.json`: `release` from main (lld 2 /
+  flang 4 / flang-rt 4 / llvm-openmp 4, `_3` retained), `next_release` from
+  this branch (lld-zig 3, flang-zig 5, flang-rt-zig 5, llvm-openmp 5,
+  flang-zig-wasm32 0, flang-zig-wasm64 0; llvm-zig 3 is never published).
+- `source_date_epoch` 1797379200 (2026-12-16T00:00Z) for this release, so
+  the solver's `--exclude-newer` and the package stamps move with it.
+- Next: omega chain from `git archive` of the merge commit (llvm-zig →
+  lld-zig → flang-zig → flang-rt-zig → flang-zig-wasm, now with 30a and
+  33a), then CI integration of wasm.yaml and the CI-vs-omega byte check.
 
 ## 2026-12-16 — no .pyc in any package (decision 33a; branch feat/flang-wasm)
 
@@ -237,6 +255,42 @@ W-P12 there).
   against these local packages), after the llvm-openmp 4 release; publish
   only on the user's word.
 
+## 2026-12-16 — release PUBLISHED: flang-zig 4 / flang-rt-zig 4 / llvm-openmp 4 (main 19ed516, CI run 49560880108); runner move merged (decisions 31a, 32a)
+
+- **Decision 31a:** `ci/runners-2026-12` merged into main without a PR
+  (fast-forward; CI files and docs only). The gate is in the CI entry
+  below: 25 of 30 identical, the 5 win-arm64 differences come only from
+  llvm-zig's `.pyc` paths (fixed for the next release on feat/flang-wasm,
+  decision 33a).
+- **Decision 32a:** publish the 18 files of run 49560880108 (old runners,
+  the release commit 19ed516): flang-zig, flang-rt-zig and llvm-openmp
+  `_4` on all six subdirs. lld-zig stays the published `_2` (2026-12-13):
+  CI's rebuild of `_2` has different bytes (new epoch, new canonicalizer)
+  and was not uploaded; never llvm-zig. The five native subdirs are
+  byte-identical across two independent CI runs (49560880108 and
+  49698571703).
+- **Before:** publish preflight on gamma GO (token valid, pixi.lock
+  476cf5fb in sync, rattler-build 0.81.0). Each file's `info/index.json`
+  checked (subdir, 23.1.5, build `_4`, `zig_` string); no `_4` on universe
+  before the upload.
+- **Ran (gamma):** `pixi run rattler-build -v upload prefix --channel
+  universe --skip-existing <18 files>` from the downloaded run; it printed
+  nothing, rc 0.
+- **After:** all 18 files downloaded back from universe have the CI
+  sha256s (18 of 18). `scripts/check-build-alignment.py` against the live
+  channel: lld-zig `_2`, flang-zig / flang-rt-zig / llvm-openmp `_4` on
+  every subdir, build alignment OK.
+- `scripts/build-alignment.json`: `release` = lld 2 / flang 4 / flang-rt
+  4 / llvm-openmp 4, `next_release` = {} (feat/flang-wasm sets its own),
+  `retain` gains flang-zig, flang-rt-zig and llvm-openmp `_3`. No
+  published r-zig build pins `_3` (r-zig-compilers _15 pins flang-zig `_0`
+  and flang-rt-zig `_1`, _16/_17 flang-zig `_1` and flang-rt-zig `_1`), but
+  r-zig's unreleased build 18 and wave 19 pin `_3` exactly (pixi.lock
+  4fc10982). Keep `_3` until an r-zig release ships on `_4` or r-zig's user
+  drops it; r-zig-pixi-ed reports when that changes.
+- File list:
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/runner-check/publish-18.txt`.
+
 ## 2026-12-15 (CI) — runners to the 26 generation and pixi 0.87.0 (decision 26); LLVM stays 23.1.5 (decision 25a)
 
 - **Decision 25a.** This release stays on LLVM 23.1.5. The move to the
@@ -269,6 +323,30 @@ W-P12 there).
   with the same `source_date_epoch` (1797292800), and all six subdirs are
   compared file by file. Nothing built on the new runners is published
   before they match.
+- **Gate result (2026-12-16).** Run 49698571703 (this branch, a9628c8, new
+  runners, publish=false, all jobs green) against 49560880108: **25 of 30
+  `.conda` files byte-identical**, all five native subdirs (llvm-zig,
+  lld-zig, flang-zig, flang-rt-zig, llvm-openmp on linux-64,
+  linux-aarch64, osx-64, osx-arm64, win-64). The 5 win-arm64 files differ,
+  and not because of the runners: that cross job runs on windows-2025 in
+  both runs.
+  - Root: win-arm64 llvm-zig (unpublished) carries 20 `.pyc` files
+    (libscanbuild, libear, clang-format, opt-viewer, scan-view) whose
+    `co_filename` embeds rattler-build's random packaging dir
+    (`C:\Users\RUNNER~1\AppData\Local\Temp\llvm-zig<6 random chars>\...`).
+    6 bytes differ in each, at the same size, plus `info/paths.json`.
+    The native llvm-zig packages have no `.pyc` at all: rattler-build only
+    finds a python to byte-compile with in the cross build (`python` is in
+    the build env, and build != target).
+  - lld-zig, flang-zig, flang-rt-zig and llvm-openmp for win-arm64: every
+    payload file is identical. Only `info/recipe/rendered_recipe.yaml`
+    differs, at the same size: it records the win-arm64 llvm-zig's sha256,
+    md5 and size from the build env.
+  - Pre-existing, so it predates the runner move. Every earlier
+    win-arm64 cross build had the same random directory in it.
+  - Comparison files on gamma:
+    `/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/runner-check/`
+    (`old.sha256`, `new.sha256`, both downloaded runs).
 
 ## 2026-12-15 (later) — next release tested locally; merged to main without a PR (decision 24c); source_date_epoch 1797292800
 

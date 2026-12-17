@@ -25,7 +25,8 @@ release 11.
 llvm-openmp `_5` on six subdirs plus the WebAssembly compilers
 flang-zig-wasm32 / flang-zig-wasm64 `_0` (linux-64) are the published
 release (commit 0a35a50, CI run 49848253776, entry 2026-12-17): linux
-builds without ASLR, no .pyc. The `_4` and `_3` sets stay (retain).
+builds without ASLR, no .pyc. The `_3` set stays (retain); the `_4` set
+was pruned the same day (decision 40a).
 
 **2026-12-16:** flang-zig `_4` / flang-rt-zig `_4` / llvm-openmp `_4`
 with lld-zig `_2` (main 19ed516, CI run 49560880108) are the published
@@ -80,12 +81,11 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's wave 19 moved
-   to the `_5` set on 2026-12-17 (flang-zig 5, flang-rt-zig 5,
-   `llvm-openmp zig_*_5`, lld-zig 3 through flang-zig). Drop the 23.1.5
-   `_4` set (lld 2 / flang 4 / flang-rt 4 / llvm-openmp 4) from `retain`
-   once r-zig reports its `_5` checks green on six subdirs, and the `_3`
-   set (flang 3 / flang-rt 3 / llvm-openmp 3) once wave 19 ships. Check
+1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's wave 19 pins
+   the `_5` set (flang-zig 5, flang-rt-zig 5, `llvm-openmp zig_*_5`,
+   lld-zig 3 through flang-zig). The `_4` set was pruned 2026-12-17
+   (decision 40a). Drop the `_3` set (lld 2 / flang 3 / flang-rt 3 /
+   llvm-openmp 3) once wave 19 ships. Check
    that no published consumer still pins either set, then
    `prune-universe.py` dry run, and `--apply` only on the user's word.
    flang-zig 0, 1 / lld 0 / flang-rt 1 / llvm-openmp 1 stay for
@@ -108,6 +108,23 @@ switches to this release.
    step name ("against conda-forge libomp"), `stage-release.sh` reads the
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
    by decision.
+
+## 2026-12-17 (later) — universe pruned: the `_4` set deleted (18 files), retain shrunk (decision 40a)
+
+r-zig-pixi reported the `_5` set (with lld-zig 3) green on all six
+subdirs (build, toolchain, verify-tree, smoke, rzig-test; strict stress run
+on linux-64), and wave 19's series pins `_5`. No published consumer ever
+pinned the `_4` set: only r-zig's unshipped wave 19 lock did, before it
+moved to `_5`. So flang-zig 4 / flang-rt-zig 4 / llvm-openmp 4 left
+`retain` in `scripts/build-alignment.json`; lld-zig 2 stays with the `_3`
+set, which r-zig's unshipped wave 19 lock still pins until that wave ships.
+
+`prune-universe.py` dry run (on a temporary copy of the config first, then
+the real one): keep 24 / retained 54 / delete 18, exactly flang-zig,
+flang-rt-zig and llvm-openmp `_4` on six subdirs. `--apply` on the user's
+word: `batchDeletePackageVariants: True`. After it: dry run delete 0,
+`check-build-alignment.py` OK, the `_4` URLs answer 404 and the `_5` ones
+redirect (303) as before.
 
 ## 2026-12-17 — release PUBLISHED: lld-zig 3 / flang-zig 5 / flang-rt-zig 5 / llvm-openmp 5 + flang-zig-wasm32/64 0 (commit 0a35a50, CI run 49848253776; decision 38a)
 

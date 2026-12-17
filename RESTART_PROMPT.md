@@ -34,8 +34,9 @@ the 2026-12-04 version is in git history (9a70481).
   from emscripten-forge. CI job `wasm` ("4 flang-zig-wasm (linux-64)")
   builds them after flang-rt.
 - **Retained** (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig
-  0, 2 / flang-zig 0, 1, 3, 4 / flang-rt-zig 1, 3, 4 / llvm-openmp 1, 3, 4.
-  The `_4` and `_3` sets go once r-zig-pixi's wave 19 ships on `_5`
+  0, 2 / flang-zig 0, 1, 3 / flang-rt-zig 1, 3 / llvm-openmp 1, 3 (the
+  `_4` set was pruned 2026-12-17, decision 40a).
+  The `_3` set (with lld 2) goes once r-zig-pixi's wave 19 ships on `_5`
   (docs/10 "Next actions" 1); 0/1 stay for r-zig-compilers 15–17.
   `next_release`: none planned (emptied 2026-12-17).
 - **llvm-openmp** is the channel's own libomp (since 23.1.5), an output of
@@ -262,8 +263,8 @@ user's word; llvm-zig never.
 
 The live list is docs/10 "Next actions"; in short:
 
-1. Retain clean-up after r-zig-pixi's wave 19 ships on `_5` (drop `_4`,
-   then `_3`; prune only on the user's word).
+1. Retain clean-up after r-zig-pixi's wave 19 ships on `_5` (drop `_3`
+   with lld 2; prune only on the user's word; `_4` already pruned).
 2. Delete `feat/flang-wasm` on origin (user).
 3. Next zig bump → next LLVM, one byte-gated wave on six subdirs (25a);
    decide `setarch -R` vs `address_space` (30a/30b) for it.

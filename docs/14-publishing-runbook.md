@@ -19,9 +19,9 @@ flang-rt-zig 4 / llvm-openmp 4 with lld-zig 2; CI run 49560880108, 18
 files) went out the same way (docs/10 entry 2026-12-16, decision 32a).
 
 Retained (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig 0, 2
-/ flang-zig 0, 1, 3, 4 / flang-rt-zig 1, 3, 4 / llvm-openmp 1, 3, 4. The
-`_4` and `_3` sets go once r-zig-pixi's wave 19 ships on `_5` (docs/10
-"Next actions" 1).
+/ flang-zig 0, 1, 3 / flang-rt-zig 1, 3 / llvm-openmp 1, 3. The `_4` set
+was pruned 2026-12-17 (18 files, decision 40a); the `_3` set goes once
+r-zig-pixi's wave 19 ships on `_5` (docs/10 "Next actions" 1).
 
 | package 23.1.5 (upstream zig 0.17.1) | build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
 |---|---|---|---|---|---|---|---|

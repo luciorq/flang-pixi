@@ -97,10 +97,9 @@ switches to this release.
    gate (CI vs one independent host build). Open choice for that wave:
    keep `setarch -R` (decision 30a) or take zig-toolchain-core v0.3.3's
    `address_space` (option 30b, not taken).
-4. **Native validation of the published release:** `test.yml` against
-   universe last ran 2026-12-14 (run 49230266031, green, the `_3` set);
-   the `_4` and `_5` sets have only r-zig-pixi's checks and CI's smoke
-   jobs so far.
+4. ~~Native validation of the published release~~ done: `test.yml`
+   against universe, run 50106334726, the `_5` set green on six runners
+   (2026-12-17). The weekly schedule (Mondays 06:17Z) keeps it running.
 5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done;
    needs omicron).
 6. Hygiene: `docs/11-r-integration.md` (old duplicate of
@@ -108,6 +107,15 @@ switches to this release.
    step name ("against conda-forge libomp"), `stage-release.sh` reads the
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
    by decision.
+
+## 2026-12-17 (test) — `test.yml` against universe: the `_5` set green on all six runners
+
+Run 50106334726 (main efccda1, defaults: source universe, version 23.1.5,
+six targets): smoke, OpenMP and the ABI probe (unix) pass on linux-64,
+linux-aarch64, osx-64, osx-arm64, win-64 and win-arm64. The logs show what
+was solved: flang-zig `_5`, flang-rt-zig `_5` and llvm-openmp `_5` on every
+subdir, lld-zig `_3` on the four non-macOS subdirs (none on macOS,
+decision 21a).
 
 ## 2026-12-17 (later) — universe pruned: the `_4` set deleted (18 files), retain shrunk (decision 40a)
 

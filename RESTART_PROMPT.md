@@ -69,7 +69,7 @@ the 2026-12-04 version is in git history (9a70481).
   (decision 26). Tools: **pixi 0.87.0** (CI and `~/.pixi/bin/pixi`
   locally), **rattler-build 0.81.0** (pixi.lock), `prefix-dev/setup-pixi`
   **v0.11.3**. `.github/workflows/test.yml` validates what is on universe
-  on six runners (last green 2026-12-14, run 49230266031).
+  on six runners (last green 2026-12-17, run 50106334726, the `_5` set).
 - **One build number per package on all six subdirs** (docs/13 rule since
   2026-10-07); the wasm packages exist on linux-64 only.
   `scripts/check-build-alignment.py` checks universe against
@@ -268,7 +268,7 @@ The live list is docs/10 "Next actions"; in short:
 2. Delete `feat/flang-wasm` on origin (user).
 3. Next zig bump → next LLVM, one byte-gated wave on six subdirs (25a);
    decide `setarch -R` vs `address_space` (30a/30b) for it.
-4. `test.yml` against universe for the `_5` set.
+4. *(done 2026-12-17: `test.yml` green on the `_5` set, run 50106334726)*
 5. osx-arm64 parity vs CRAN's experimental flang 23 (never done).
 6. Hygiene: `docs/11-r-integration.md` duplicate, `test.yml`'s OpenMP step
    name, `stage-release.sh` host checkout paths.

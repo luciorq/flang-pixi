@@ -11,8 +11,10 @@ successes here — a recorded failure stops the next session from repeating it.
 
 ## Current state at a glance
 
-*(rewritten 2026-11-12; the 23.1.1 tables it replaces are in the entries
-below, 2026-09-18 → 2026-10-11)*
+*(rewritten 2026-11-12; dated lines added on top since, newest first, last
+2026-12-17. The table and the 2026-12-04 paragraph below are the
+conda-forge-zig generation's record; the 23.1.1 tables are in the entries
+2026-09-18 → 2026-10-11)*
 
 Platforms ordered by value to [r-zig-pixi](11-r-zig-integration.md), not ease.
 Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
@@ -57,7 +59,7 @@ record of the conda-forge-zig generation.
 
 ✅ pass · ❌ fail · ⬜ not attempted
 
-**Where things stand (2026-12-04).** The third aligned release, LLVM
+**Where things stood (2026-12-04; superseded by the dated lines above).** The third aligned release, LLVM
 23.1.5, is published on all six subdirs: lld-zig 0, **flang-zig 1** (the
 macOS fold fix, 2026-12-04 entry), flang-rt-zig 1, llvm-openmp 1
 (`release` in `scripts/build-alignment.json`; `check-build-alignment.py`
@@ -76,39 +78,36 @@ switches to this release.
 
 ## Next actions, in order
 
-*(rewritten 2026-11-12; the restart map is `RESTART_PROMPT.md`)*
+*(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-1. **r-zig-pixi** (user's track): its release 11 pins flang-zig 0,
-   flang-rt-zig 1 and `llvm-openmp zig_*_1` with universe first; we own
-   only handoff §6–§7 there.
-2. **Retained builds:** drop a `retain` entry in
-   `scripts/build-alignment.json` only when no published consumer pins it.
-   Both 23.1.1 entries are gone (6/7/11 2026-12-04; 5/6/10 2026-12-05, in
-   r-zig's universe trim); only 23.1.5 lld 0 / flang 0 / flang-rt 1 /
-   llvm-openmp 1 remains. prune-universe.py and check-build-alignment.py
-   stop at 50 variants per package (prefix.dev's page cap, found by that
-   trim) instead of reading a cut list.
-3. **Next release** at the `next_release` numbers (lld-zig 1, flang-zig 2,
-   flang-rt-zig 2, llvm-openmp 2, llvm-zig 1; bump flang-zig's
-   `lld_build`) in wave 17 of the unified plan (2026-12-06 entry). **Built
-   with upstream zig (user decision P38, 2026-12-06)** after the docs/19 §6
-   refresh for 0.17;
-   follow conda-forge's libomp majors (docs/18 §5.4).
-4. **macOS host folding bug** (2026-12-03 entry): fixed and published as
-   flang-zig build 1 on all six subdirs (2026-12-04 entry). r-zig-pixi
-   does its build 16 (pin flang-zig `*_1`); when no published consumer
-   pins flang-zig `_0` any more, drop it from the 23.1.5 `retain` entry.
-4a. **Windows `flang -shared` (2026-12-04 entry):** fix in the recipe
-   (user decision 2026-12-05: next build, no out-of-cycle release):
-   `extract-zig-crt.ps1` harvests `dllcrt2.obj` from a second `-shared` zig
-   link; the recipe tests check `dllcrt2.o` and build + call a Fortran DLL
-   (`dll_lib.f90` / `dll_main.f90`). Ships with flang-rt-zig 2; first real
-   run of the new script is that build.
-5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done).
-6. **First GHA `build.yml` run** (census) — the rewritten workflow is still
-   unrun.
-7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
-   unfiled by decision.
+1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's wave 19 moved
+   to the `_5` set on 2026-12-17 (flang-zig 5, flang-rt-zig 5,
+   `llvm-openmp zig_*_5`, lld-zig 3 through flang-zig). Drop the 23.1.5
+   `_4` set (lld 2 / flang 4 / flang-rt 4 / llvm-openmp 4) from `retain`
+   once r-zig reports its `_5` checks green on six subdirs, and the `_3`
+   set (flang 3 / flang-rt 3 / llvm-openmp 3) once wave 19 ships. Check
+   that no published consumer still pins either set, then
+   `prune-universe.py` dry run, and `--apply` only on the user's word.
+   flang-zig 0, 1 / lld 0 / flang-rt 1 / llvm-openmp 1 stay for
+   r-zig-compilers 15–17.
+2. **Remote branch `feat/flang-wasm`** is merged (main 9166aa2); the user
+   deletes it on origin.
+3. **Next toolchain step (decision 25a):** LLVM stays 23.1.5 until the
+   next zig bump; that bump is one wave on all six subdirs with the byte
+   gate (CI vs one independent host build). Open choice for that wave:
+   keep `setarch -R` (decision 30a) or take zig-toolchain-core v0.3.3's
+   `address_space` (option 30b, not taken).
+4. **Native validation of the published release:** `test.yml` against
+   universe last ran 2026-12-14 (run 49230266031, green, the `_3` set);
+   the `_4` and `_5` sets have only r-zig-pixi's checks and CI's smoke
+   jobs so far.
+5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done;
+   needs omicron).
+6. Hygiene: `docs/11-r-integration.md` (old duplicate of
+   `docs/11-r-zig-integration.md`, not in the index), `test.yml`'s OpenMP
+   step name ("against conda-forge libomp"), `stage-release.sh` reads the
+   hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
+   by decision.
 
 ## 2026-12-17 — release PUBLISHED: lld-zig 3 / flang-zig 5 / flang-rt-zig 5 / llvm-openmp 5 + flang-zig-wasm32/64 0 (commit 0a35a50, CI run 49848253776; decision 38a)
 

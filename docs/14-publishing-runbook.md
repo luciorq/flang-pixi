@@ -7,6 +7,37 @@ platform (~0.1–0.7 GB each), plus `llvm-openmp` (`zig_*` builds) since
 23.1.5 (docs/18 §5.4). `llvm-zig` stays in the local file:// channels;
 it is a build-time-only input needed to rebuild flang itself, not to use it.
 
+## Status: release 23.1.5 with the WebAssembly compilers — PUBLISHED 2026-12-17 (lld-zig 3 / flang-zig 5 / flang-rt-zig 5 / llvm-openmp 5 on all six subdirs; flang-zig-wasm32 / flang-zig-wasm64 0 on linux-64)
+
+From CI run 49848253776 (commit 0a35a50); its linux-64 packages are
+byte-identical to omega's independent build (gate scope linux-64 only,
+decision 34c). 26 files uploaded from gamma out of the run's `channel-*`
+artifacts, then downloaded back from universe: 26/26 sha256 match;
+`check-build-alignment.py` OK. Procedure and hashes: docs/10 entry
+2026-12-17 (decision 38a). The 2026-12-16 release before it (flang-zig 4 /
+flang-rt-zig 4 / llvm-openmp 4 with lld-zig 2; CI run 49560880108, 18
+files) went out the same way (docs/10 entry 2026-12-16, decision 32a).
+
+Retained (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig 0, 2
+/ flang-zig 0, 1, 3, 4 / flang-rt-zig 1, 3, 4 / llvm-openmp 1, 3, 4. The
+`_4` and `_3` sets go once r-zig-pixi's wave 19 ships on `_5` (docs/10
+"Next actions" 1).
+
+| package 23.1.5 (upstream zig 0.17.1) | build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
+|---|---|---|---|---|---|---|---|
+| lld-zig, flang-zig, flang-rt-zig, llvm-openmp | 3 / 5 / 5 / 5 | `zig_89e26e6` | `zig_9514942` | `zig_305a1c2` | `zig_b1f408d` | `zig_2c0d875` | `zig_6573887` |
+| flang-zig-wasm32, flang-zig-wasm64 | 0 / 0 | `zig_89e26e6` | — | — | — | — | — |
+
+How a release goes out now: `build.yml` (workflow_dispatch) builds and
+tests all six subdirs; one independent host chain of the same tree
+(`git archive`, same `source_date_epoch`) must give the same bytes; then
+the consumer set (never llvm-zig) is uploaded with
+`rattler-build -v upload prefix --channel universe --skip-existing`
+(`build.yml`'s `publish` input does the same with the repo secret) and
+verified by downloading every file back. universe's repodata is CDN-cached
+(`max-age` 1800): a file missing from repodata right after the upload
+proves nothing.
+
 ## Status: reproducible release 23.1.5 — PUBLISHED 2026-12-13 (lld-zig 2 / flang-zig 3 / flang-rt-zig 3 / llvm-openmp 3 on all six subdirs)
 
 From CI run 48957478115 (commit 4302f08), byte-identical to independent

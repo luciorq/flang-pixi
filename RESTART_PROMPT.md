@@ -1,80 +1,85 @@
-# RESTART_PROMPT — state of flang-pixi as of 2026-12-04 (read first in a new session)
+# RESTART_PROMPT — state of flang-pixi as of 2026-12-17 (read first in a new session)
 
 Authoritative detail lives in `docs/10-status-log.md` ("Current state at a
 glance" and "Next actions" at the top, then entries newest first) and the
-numbered docs; this file is the map.
+numbered docs; this file is the map. Rewritten 2026-12-17 (decision 39a);
+the 2026-12-04 version is in git history (9a70481).
 
 ## Where things stand
 
-- **Current release (2026-12-07): lld-zig `_1` / flang-zig `_2` /
-  flang-rt-zig `_2` / llvm-openmp `_2`**, LLVM 23.1.5 built with **upstream
-  zig 0.17.1** (ziglang.org, docs/19 §6), published on all six subdirs;
-  hosted CI built it (run 47714788268, linux-aarch64 natively) and
-  `test.yml` against universe is green on all six (run 47794281403);
-  alignment OK (`release` 1/2/2/2). docs/10 2026-12-07.
-- **Previous release, still published and retained** (prefix.dev
-  `universe`, docs/14): the **third aligned release, LLVM 23.1.5
-  (2026-11-12) — lld-zig `_0`, flang-zig `_1` (macOS fold fix,
-  2026-12-04), flang-rt-zig `_1`, llvm-openmp `zig_*_1`** on every subdir,
-  conda-forge zig 0.17.0; `test.yml` run 47381573839 against universe green on all six;
-  alignment OK (`release` 0/1/1/1); prune keeps 6, retains 42, deleted 18
-  on 2026-12-04.
-  `llvm-zig` (`_0`) is build-only, never published.
-- **llvm-openmp is new in this release:** the channel's own libomp, built
-  with zig in flang-rt-zig's runtimes build (`openmp` in
-  `LLVM_ENABLE_RUNTIMES`), a second output of the flang-rt-zig recipe,
-  published under conda-forge's name with `zig_*` build strings (decision
-  2026-11-11, docs/18 §5.4; cause: conda-forge's win-arm64 libomp breaks
-  parallel regions with more than six shared variables, docs/10
-  2026-11-11). flang-rt-zig build 1 requires `llvm-openmp ==23.1.5 zig_*`.
+- **Current release (2026-12-17): lld-zig `_3` / flang-zig `_5` /
+  flang-rt-zig `_5` / llvm-openmp `_5` on all six subdirs, plus
+  flang-zig-wasm32 / flang-zig-wasm64 `_0` on linux-64**, LLVM 23.1.5
+  built with **upstream zig 0.17.1** (ziglang.org tarball, sha-pinned in
+  each recipe's sources). Built and tested by hosted CI (`build.yml` run
+  49848253776, commit 0a35a50); its linux-64 packages are byte-identical to
+  an independent omega build; uploaded from gamma and downloaded back
+  26/26. Alignment OK. docs/10 2026-12-17, docs/14.
+- **Every release since 2026-12-13 is reproducible and byte-gated:** CI's
+  build and one independent host chain of the same tree must give the same
+  `.conda` bytes before anything is published. What makes that hold:
+  flang's source-path backport and prefix maps (2026-12-07), a fixed
+  `source_date_epoch` per release in `scripts/build-alignment.json` (set
+  for the next release, not the commit time), `scripts/canonicalize-conda.py`
+  (zig-toolchain-core v0.3.1 canonicalizer) on every package, Linux builds
+  under `setarch "$(uname -m)" -R` (ASLR off: zig 0.17.1's x86_64 codegen
+  can depend on addresses; decision 30a) and no `.pyc` in any package
+  (decision 33a). Local builds use `git archive <commit>`, never a tar of
+  the working tree.
+- **The WebAssembly compilers (decisions 28b, 29a):** `packages/flang-zig/recipe/wasm.yaml`
+  builds `bin/wasm32-unknown-emscripten-flang` /
+  `bin/wasm64-unknown-emscripten-flang` (driver takes the target from its
+  own name; emscripten-forge's wasm patches plus a COMMON-block fix);
+  compile only (`-c`). The wasm runtime (libflang-rt) and emscripten come
+  from emscripten-forge. CI job `wasm` ("4 flang-zig-wasm (linux-64)")
+  builds them after flang-rt.
+- **Retained** (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig
+  0, 2 / flang-zig 0, 1, 3, 4 / flang-rt-zig 1, 3, 4 / llvm-openmp 1, 3, 4.
+  The `_4` and `_3` sets go once r-zig-pixi's wave 19 ships on `_5`
+  (docs/10 "Next actions" 1); 0/1 stay for r-zig-compilers 15–17.
+  `next_release`: none planned (emptied 2026-12-17).
+- **llvm-openmp** is the channel's own libomp (since 23.1.5), an output of
+  the flang-rt-zig recipe under conda-forge's name with `zig_*` build
+  strings (docs/18 §5.4; cause: conda-forge's win-arm64 libomp breaks
+  parallel regions with more than six shared variables). Built without
+  host-library probes since `_4` (decision 22a). flang-rt-zig requires
+  `llvm-openmp ==23.1.5 zig_*`.
 - **Channel order is part of the contract:** strict channel priority
   filters dependencies by the first channel that has the name, so
   **consumers list universe before conda-forge** (`pixi workspace channel
-  add --prepend https://prefix.dev/universe`); with conda-forge first,
-  flang-rt-zig is unsolvable. universe has **no base or override channel**
-  on prefix.dev since 2026-11-12 (the base relation to conda-forge ranked
-  conda-forge above universe and hid our llvm-openmp in every order;
-  docs/10 2026-11-12). Keep universe's Base and Overrides empty.
-- **Retained** beside it (`retain` in `scripts/build-alignment.json`, keyed
-  by version): the 23.1.5 lld `_0` / flang `_0` / flang-rt `_1` /
-  llvm-openmp `_1` set (r-zig build 15 pins it at run time), plus flang-zig
-  `_1` (r-zig build 16's branch pins it until its next relock). No
-  23.1.1 file is left: 6/7/11 pruned 2026-12-04, 5/6/10 deleted in r-zig's
-  universe trim 2026-12-05 with its r-zig-toolchain consumers. `next_release`: none planned (emptied
-  2026-12-07 when lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2 shipped).
+  add --prepend https://prefix.dev/universe`). universe has **no base or
+  override channel** on prefix.dev since 2026-11-12; keep it that way.
 - **Every published file is libc-only at load time** (docs/18 §6.1; the
   allowlist tripwire runs at the end of every build): Linux NEEDED = glibc +
   loader (GLIBC ≤ 2.17), macOS = `libSystem.B` with `minos 11.0`, Windows =
-  OS DLLs + `api-ms-win-crt-*`. The run sections declare `__glibc >=2.17` /
-  `__osx >=11.0` by hand on every subdir (the linux-aarch64 gap of
-  2026-10-06 is closed). `check-stdlib-floor.py` also rejects any C++/GCC/
-  MSVC runtime dependency (conda-forge's zig 0.17.0 build 6 run-exports
-  them; all four recipes ignore them by name).
-- **Build path:** standalone rattler-build only via `scripts/rb-stage.sh`
-  (`pixi run build-<stage>`) / `scripts/rb-stage.bat`; `recipe/variants.yaml`
-  is the single source of floors (glibc 2.17, macOS 11.0) and of the zig
-  pin (0.17.0); `pixi publish` retired (docs/06). Build hosts: gamma (=
-  this machine; linux-64 native, linux-aarch64 cross), omicron (osx-arm64
-  native, osx-64 Rosetta via `RB_BUILD_PLATFORM=osx-64`), kappa (win-64
-  native, win-arm64 cross; SYSTEM scheduled tasks, scp'd `.ps1`, CRLF
-  `.bat`). The 23.1.5 builds ran in scratch copies (gamma `RB_OUT` under
-  `/data/gamma/luciorq/workspaces/temp/r-zig-pixi/fp-rb`, omicron
-  `~/rz-fp-2315/`, kappa `C:\Users\admin\rz-fp-2315\`). Tests:
-  `.github/workflows/test.yml` on six hosted runners. Tools (lock refreshed
-  2026-11-11): **rattler-build 0.80.0**, pixi **0.84.2** (the version CI
-  pins), `prefix-dev/setup-pixi` **v0.11.3**, cmake 4.4.5, python 3.15.2,
-  conda-forge `zig_impl_*` 0.17.0 (build 6). omicron's firewall (LuLu)
-  keys rules by program path: a new environment's rattler-build needs a
-  rule (docs/10 2026-11-11).
+  OS DLLs + `api-ms-win-crt-*`. Run sections declare `__glibc >=2.17` /
+  `__osx >=11.0` by hand; `check-stdlib-floor.py` rejects any C++/GCC/MSVC
+  runtime dependency. On macOS flang-zig no longer depends on lld-zig
+  (decision 21a, from `_4`: the driver links with Apple's ld); lld-zig is
+  still published on all six subdirs.
+- **Build path:** standalone rattler-build only, via `scripts/rb-stage.sh`
+  / `scripts/rb-stage.bat` locally and `.github/actions/stage` in CI;
+  `recipe/variants.yaml` is the single source of floors (glibc 2.17,
+  macOS 11.0) and of `zig_source` (`upstream` = release build; `conda` =
+  conda-forge's `compiler('zig')`, a once-per-wave check). CI
+  (`.github/workflows/build.yml`, workflow_dispatch) builds all six subdirs
+  on ubuntu-26.04 / ubuntu-26.04-arm / macos-26 / macos-26-intel /
+  windows-2025, win-arm64 cross from win-64 with smoke on windows-11-arm
+  (decision 26). Tools: **pixi 0.87.0** (CI and `~/.pixi/bin/pixi`
+  locally), **rattler-build 0.81.0** (pixi.lock), `prefix-dev/setup-pixi`
+  **v0.11.3**. `.github/workflows/test.yml` validates what is on universe
+  on six runners (last green 2026-12-14, run 49230266031).
 - **One build number per package on all six subdirs** (docs/13 rule since
-  2026-10-07). `python3 scripts/check-build-alignment.py` verifies the
-  channel against `scripts/build-alignment.json`.
-- **Consumer (r-zig-pixi):** uses flang-zig on every platform it builds
-  (linux-64 since 2026-10-03). Its release 11 (PR #48, build 11, not yet
-  published) switches to 23.1.5 (flang-zig 0, flang-rt-zig 1, `llvm-openmp
-  zig_*_1`), lists universe first and adds win-arm64. We own only `§6`
-  and `§7` of its `.github/devdocs/consolidation/FLANG_PIXI_HANDOFF.md`;
-  never edit other files there unasked.
+  2026-10-07); the wasm packages exist on linux-64 only.
+  `scripts/check-build-alignment.py` checks universe against
+  `scripts/build-alignment.json` for the four six-subdir packages;
+  `prune-universe.py` covers the same four and never touches retained
+  builds or the wasm packages.
+- **Consumer (r-zig-pixi):** uses flang-zig on all six subdirs; its wave
+  19 pins the `_5` set (2026-12-17) and is not shipped yet. We own only
+  `§6` and `§7` of its `.github/devdocs/consolidation/FLANG_PIXI_HANDOFF.md`;
+  never edit other files there unasked. libs-zig-pixi is the other peer
+  session (zig standardization decisions M-1..M-20, 2026-12-11).
 
 ## Long-term vision: a static R channel (recorded 2026-10-06, docs/18)
 
@@ -115,7 +120,7 @@ build 1).
 2. Standalone rattler-build only: pixi-build derives `c_stdlib_version`
    from the build machine and ignores `variants.yaml` (shipped `__glibc
    >=2.28` once). Tripwire `scripts/check-stdlib-floor.py` in rb-stage.
-3. Builds on our hosts, tests on hosted runners (osx-arm64 runners too
+3. *(Superseded 2026-12-07: hosted CI builds every subdir, `build.yml`; our hosts give the independent byte check, decision 17.)* Builds on our hosts, tests on hosted runners (osx-arm64 runners too
    small for stage 1; 6 h cap). Staging via GitHub pre-releases possible
    (`scripts/stage-release.sh`, `test.yml` `release:<tag>` + promote).
 4. OpenMP: **since 23.1.5 (decision 2026-11-11, docs/18 §5.4) the channel
@@ -155,7 +160,7 @@ build 1).
 8. macOS floor through the conda wrapper: only a zig-form triple
    (`aarch64-macos.11.0-none`) carries the version; flang-rt's build.sh
    rewrites CMake's conda triple on the way to the wrapper (docs/16 D4).
-9. zig 0.17: landed on conda-forge's main label 2026-10-10 and adopted the
+9. *(Superseded by 16: upstream zig 0.17.1 since 2026-12-07.)* zig 0.17: landed on conda-forge's main label 2026-10-10 and adopted the
    same day (user decision 2026-10-10: conda-forge zig, the build scripts
    keep every workaround either zig source needs; docs/10 2026-10-10/11).
    History: **wait for a main-label conda-forge
@@ -165,8 +170,9 @@ build 1).
    assessment; LLVM 22.1.8, mingw-w64 15, macOS default floor 15.0,
    shared-libc++ patch still present (mirror still works), aarch64 shims
    retire, native win-arm64 zig becomes possible.
-10. No upstream filing (drafts in docs/12); workarounds self-contained; the
-    user commits and pushes; I never commit.
+10. No upstream filing (drafts in docs/12; no drafts for Zig's tracker either:
+    facts and a repro only, a person writes reports); workarounds
+    self-contained; the user commits and pushes; I never commit.
 11. **One build number per package per release (2026-10-06, docs/13), first applied 2026-10-07:**
     from the next release on every published package is rebuilt on all six
     subdirs at one number, so a release is identifiable by its build number
@@ -195,9 +201,10 @@ build 1).
 14. **Consumer contract (2026-10-07):** build strings end in `_<N>`;
     release builds a published consumer pins (`retain` in
     `build-alignment.json`, keyed by version since 23.1.5; now only 23.1.5
-    lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1) are never pruned;
+    lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1 then; the current list is
+    under "Where things stand") are never pruned;
     flang-zig pins its lld-zig by build string from build 7 (`lld_build`
-    recipe context, bump with each release; 23.1.5: `lld_build` 0). r-zig-pixi's `atexit`
+    recipe context, bump with each release; now `lld_build` 3). r-zig-pixi's `atexit`
     auto-export report: reproduced on upstream 0.16.0 and 0.17.0, parked as
     docs/12 #7, not filed (rule 10).
 13. **Dependency trims evaluated, recipes unchanged (docs/18 §6.2–§6.5):**
@@ -220,92 +227,94 @@ build 1).
     zig_*`) by the first channel that has the name; a base relation ranks
     the base above universe. docs/10 2026-11-12, docs/18 §5.4.
 
+16. **Upstream zig (P38, 2026-12-06; published from 2026-12-07):** the
+    release build uses the ziglang.org 0.17.1 archive pinned by sha256 in
+    each recipe, with own compiler shims (`zig-shim.zig` in each recipe) and an explicit
+    per-build `ZIG_GLOBAL_CACHE_DIR` (a fresh cache per build on purpose: a
+    shared cache once caused the win CRT bug, fix/win-crt-private-cache).
+    Supersedes decision 9's conda-forge zig and decision 13's "keep
+    `compiler('zig')`"; the conda path stays as a once-per-wave check.
+17. **Byte gate for every release (2026-12-13):** publish only builds whose
+    bytes CI and an independent host agree on. For the 2026-12-17 release
+    the gate was linux-64 only (decision 34c); a runner or tool change gets
+    a full six-subdir comparison against the previous run (decision 27a).
+18. **LLVM stays 23.1.5 until the next zig bump (25a).** Reproducibility
+    knobs added in December: ASLR off on Linux (30a; zig-toolchain-core
+    v0.3.3's `address_space` is option 30b, not taken), no `.pyc` (33a).
+19. **WebAssembly compilers as separate packages (28b, 29a)**, linux-64
+    host only; never folded into flang-zig (patch ef-0003 makes the
+    compiler use wasm type sizes for every target).
+20. **Userspace tools only (37b, 2026-12-16):** build and check scripts use
+    tools from environments whose provenance we control (`pixi run`,
+    `pixi exec`); pixi is always the user-installed `~/.pixi/bin/pixi`,
+    never a system copy (omega's `/usr/local/bin/pixi` 0.84.2 stays, unused).
+
 ## Working tree
 
-Everything up to `78fbd7b` is pushed (2026-12-04: the fold fix, the
-flang-zig build 1 recipe and alignment). The publish record and the
-`GH_REPO` fix for `test.yml`'s promote job follow it. The user commits and pushes; I
-never commit.
+main is at 9166aa2 (2026-12-17), pushed; feat/flang-wasm is merged and its
+local worktree removed. The user commits, merges and pushes (a hook blocks
+git commit/tag/push for me); I hand over `git add` / `git commit` blocks
+with conventional types only. Decisions go to the user as numbered,
+lettered options, recommended first. Nothing is published without the
+user's word; llvm-zig never.
 
 ## What remains (in order)
 
-0. **macOS flang-zig fold fix (2026-12-03, docs/10 entry of that date).**
-   zig's Mach-O linker (every version through 0.18.0-dev master) writes
-   weak binds without addends; flang's folding tables lost 91 (arm64) /
-   133 (x86_64) pointers, so no libm intrinsic folded and
-   `parameter :: pi = 4d0*atan(1d0)` failed (8 CRAN packages). Fix in the
-   working tree: `-fvisibility=hidden` on osx-* in flang-zig `build.sh`,
-   tripwire `check-macho-weak-addend.py --new-in-prefix`, recipe test
-   `fold.f90` on all subdirs. osx-arm64 prototype built and verified on
-   omicron. **User decisions 2026-12-04: flang-zig build 1 on all six
-   subdirs as a release of its own** (lld 0 / flang-rt 1 / llvm-openmp 1
-   unchanged, `lld_build` stays 0; `release` flang-zig 1, `next_release`
-   flang-zig 2), osx-64 included, no upstream report, the 23.1.1 6/7/11
-   `retain` entry dropped. **Published 2026-12-04** (docs/10 entry): build
-   strings `zig_8dcaa78_1` / `zig_22c055e_1` / `zig_679338f_1` /
-   `zig_6d949fe_1` / `zig_3effd8f_1` / `zig_52d3e10_1`; r-zig-pixi was told
-   and does its build 16 (pin bump only). Drop flang-zig `_0` from the
-   23.1.5 `retain` entry once no published consumer pins it.
-1. **r-zig-pixi release 11** (their track, PR #48): pins 23.1.5 (flang-zig
-   0, flang-rt-zig 1, `llvm-openmp zig_*_1`), universe first, win-arm64
-   added. Nothing to do here unless it reports a toolchain problem.
-2. **Retained builds:** drop a `retain` entry only when no published
-   consumer pins it any more. 23.1.1 is gone (2026-12-04 / 2026-12-05);
-   23.1.5 flang-zig `_0` goes when r-zig-pixi says no published build
-   pins it.
-3. **Next release** at `next_release` (lld 1 / flang 2 / flang-rt 2 /
-   llvm-openmp 2, llvm-zig 1; bump flang-zig's `lld_build`), wave 17 of the
-   unified plan (docs/10 2026-12-06; r-zig-pixi just-works PLAN.md P25–P42).
-   **Decided (P38, 2026-12-06): built with upstream zig** — refresh docs/19
-   §6 for 0.17 first, then the X86;AArch64 measurement menu, then build.
-   Local builds go to the delta channel per subdir (memory:
-   local-universe-channel). No Zig packer for flang (P39). The switch
-   (docs/19 §6): sha-pinned tarball per build host, own
-   cc/c++/ar/ranlib/rc shims (`-mcpu=baseline` is already explicit),
-   explicit `ZIG_GLOBAL_CACHE_DIR`, drop `compiler('zig')` and the
-   `zig_compiler*` variant keys, drop the mirror and the macOS
-   conda-triple rewrite; consider a native win-arm64 lane. Follow
-   conda-forge's libomp majors (docs/18 §5.4). Pre-reads: docs/17 §5–§8,
-   docs/18 §6.
-4. osx-arm64 parity vs CRAN's experimental flang 23 (never done).
-5. Optional hygiene: `docs/11-r-integration.md` is an old duplicate of
-   `docs/11-r-zig-integration.md` (not in the index) — decide keep/delete;
-   `test.yml`'s OpenMP step name still says "against conda-forge libomp";
-   `stage-release.sh` reads the hosts' `projects/flang-pixi` checkouts,
-   not the scratch copies the 23.1.5 builds used.
-6. GHA `build.yml` (rewritten 2026-09-17) has never been run (census only).
+The live list is docs/10 "Next actions"; in short:
 
-## Credentials / infra
+1. Retain clean-up after r-zig-pixi's wave 19 ships on `_5` (drop `_4`,
+   then `_3`; prune only on the user's word).
+2. Delete `feat/flang-wasm` on origin (user).
+3. Next zig bump → next LLVM, one byte-gated wave on six subdirs (25a);
+   decide `setarch -R` vs `address_space` (30a/30b) for it.
+4. `test.yml` against universe for the `_5` set.
+5. osx-arm64 parity vs CRAN's experimental flang 23 (never done).
+6. Hygiene: `docs/11-r-integration.md` duplicate, `test.yml`'s OpenMP step
+   name, `stage-release.sh` host checkout paths.
 
-prefix.dev key with delete scope in `~/.rattler/credentials.json` on all
-three hosts and as repo secret `PREFIX_API_KEY`. SSH: key
-`~/.ssh/keys/id_cathouse` (passphrase from the user each session) loaded
-into an agent at `/tmp/claude-1000/fp-agent.sock` (still loaded 2026-10-06;
-`ssh omicron` / `ssh kappa` work from gamma). Omicron's network can
-throttle GitHub/scp (2026-09-30); seed rattler-build's `src_cache` from a
-gamma fetch if a stage cannot download (memory: kappa-transfer-constraints).
-PowerShell 5.1 `Out-File` writes UTF-16: decode kappa result files as such.
+## Hosts and credentials
+
+- **gamma** = this machine. No heavy work on gamma or kappa (user,
+  2026-12-08). Anything big on gamma lives under
+  `/data/gamma/luciorq/workspaces/temp/` (caches, TMPDIR, outputs); `/` is
+  nearly full. Release checks: `.../flang-pixi-repro/`.
+- **omega**: first choice for linux-64 host chains (`~/rz/flang-wasm` was
+  the last one, 38c9ef8). Don't touch r-zig's dirs there.
+- **omicron** (macOS): work only under `~/rz/...` and `~/vms/linux-arm`
+  (LuLu allows only `~/.pixi/*` and `~/rz/*`); queue on the heavy lock
+  `~/rz/heavy.lock`; no network retry loops (each blocked try raises an
+  alert). The linux-arm VM (Ubuntu 26.04 arm64, port 2224, own lock) is
+  ours; r-zig may use it on the agreed terms. `~/.lima/default` is the
+  user's own.
+- **delta**: win2025 VM (`ssh -J delta -p 2222 runneradmin@…`), r-zig's
+  image; lock, reset/start/stop/reset; never modify its golden.
+- **ssh**: `SSH_AUTH_SOCK=/run/user/1000/fp.sock`, always
+  `-o BatchMode=yes`, never `-A`.
+- **Shared hosts**: announce heavy work to the r-zig-pixi and
+  libs-zig-pixi sessions and send "released" afterwards.
+- **prefix.dev**: key with upload and delete scope in
+  `~/.rattler/credentials.json` on gamma and as repo secret
+  `PREFIX_API_KEY`. Check it with the `publish-preflight` skill
+  (GraphQL `viewer`; judge the body, not the HTTP status).
 
 ## Commands to verify the work
 
 ```bash
-# what is on universe (expect 24 release files + 36 retained 23.1.1 files)
-python3 scripts/prune-universe.py                      # dry run; "delete (0)" = clean
-python3 scripts/check-build-alignment.py               # "build alignment OK" (release 0/0/1/1)
-# native validation of what is published, all six runners
+# channel state vs scripts/build-alignment.json (live GraphQL, not the CDN repodata)
+pixi exec -s python python -I scripts/check-build-alignment.py   # "build alignment OK" (release 3/5/5/5)
+pixi exec -s python python -I scripts/prune-universe.py          # dry run; "delete (0)" = clean
+# native validation of what is published, six runners
 gh workflow run test.yml && gh run list --workflow=test.yml --limit 1
-# a package's floors/deps from its metadata
-pixi exec --spec "python>=3.14" --spec pyyaml python scripts/check-stdlib-floor.py packages/flang-rt-zig/recipe/variants.yaml channel/linux-64/flang-rt-zig-23.1.5-*.conda
-# load-time dependency allowlist (docs/18 §6.6) on any extracted package / installed prefix / consumer tree
-bash scripts/check-load-deps.sh <dir> …                # "load-dep allowlist OK"; conda-forge's win libomp fails (VCRUNTIME140)
-#   per-file detail: linux readelf -d <bin> | grep NEEDED ; macOS otool -L <bin> (or llvm-objdump --macho --dylibs-used) ; windows python3 scripts/pe-resolve-imports.py <exe>
-# the four patched tripwires parse: for p in llvm-zig lld-zig flang-zig flang-rt-zig; do bash -n packages/$p/recipe/build.sh; done
-# lock state: rattler-build 0.80.0; newest conda-forge zig
-grep -o 'rattler-build-[0-9.]*' pixi.lock | sort -u ; pixi search zig_impl_linux-64 -c conda-forge | grep -E '^Version'
-# standalone Fortran set (docs/19): carve, then compile with nothing else on PATH and link with zig
-pixi exec --spec "python>=3.14" python scripts/carve-fortran-standalone.py --out /tmp/carve channel/linux-64/flang-zig-*.conda channel/linux-64/flang-rt-zig-*.conda
-env -i PATH=/tmp/carve/linux-64/flang-standalone/bin flang -c packages/flang-rt-zig/recipe/modules.f90 -o m.o && zig cc -target x86_64-linux-gnu.2.17 m.o /tmp/carve/linux-64/flang-standalone/lib/libflang_rt.runtime.a -lm -o m && ./m
-# zig 0.17 readiness (docs/17 §5; done 2026-10, kept for the upstream-zig switch): on the official tarball
-#   zig cc -target x86_64-linux-gnu.2.17 h.c && nm -D a.out | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1   # <= 2.17
-#   zig cc -target aarch64-windows-gnu w.c (wcstold) and csh.c -lkernel32 -> private api set imports
+# a full CI build (no upload unless publish=true)
+gh workflow run build.yml && gh run list --workflow=build.yml --limit 1
+# local build of one stage from a commit (Linux runs under setarch -R by itself)
+git archive <commit> | tar -x -C <scratch> && cd <scratch> && pixi run build-<stage>
+# byte check: whole-file sha256 of each .conda; per-file diff of differing ones
+sha256sum <dir>/*.conda
+# floors/deps from a package's metadata
+pixi exec --spec "python>=3.14" --spec pyyaml python scripts/check-stdlib-floor.py packages/flang-rt-zig/recipe/variants.yaml <file>.conda
+# load-time dependency allowlist (docs/18 §6.6) on an extracted package / installed prefix
+bash scripts/check-load-deps.sh <dir>
+# standalone Fortran set (docs/19): carve, compile with nothing else on PATH, link with zig
+pixi exec --spec "python>=3.14" python scripts/carve-fortran-standalone.py --out <dir> <flang-zig>.conda <flang-rt-zig>.conda
 ```

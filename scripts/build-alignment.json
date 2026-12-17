@@ -1,13 +1,7 @@
 {
-  "_comment": "docs/13 rule (2026-10-06): every published package has ONE build number on all six subdirs. `release` = the number every subdir must carry (a release may rebuild one package only: 2026-12-04 flang-zig 1 = the macOS fold fix, docs/10; 2026-12-07 lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2 = the upstream-zig switch, published from E6 + CI's linux-aarch64); `hotfixes` = declared per-subdir rebuilds between releases (also listed in docs/14); `next_release` = the numbers the next release (zig 0.17 wave or upstream-zig switch) will use. `retain` = {version: {package: [builds]}}: release builds a published consumer pins exactly (the 23.1.1 entries were dropped: 6/7/11 on 2026-12-04, 5/6/10 on 2026-12-05 when the universe trim deleted them with their r-zig-toolchain consumers; r-zig-compilers 4.6.2 _11.._15 23.1.5 lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1, 2026-12-03); 23.1.5 flang-zig 1 (the macOS fold fix, release until 2026-12-07; r-zig-pixi build 16 consumes it); 2026-12-14 (decision 19a): the 2026-12-07 set (lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2) dropped, no published consumer pins it; flang-zig 0/1 + lld-zig 0 + flang-rt-zig 1 stay for r-zig-compilers 15-17, llvm-openmp 1 stays for their pixi.lock files (a fresh solve takes any zig_* build). prune-universe.py never deletes them, even after a newer release or version (consumer contract, docs/14; keyed by version since the 23.1.5 release, 2026-11-11). Remove an entry only when no published consumer pins it any more. `source_date_epoch` = the fixed timestamp every package of the next release is stamped with (scripts/canonicalize-conda.py via rb-stage / the CI stage action, unless SOURCE_DATE_EPOCH is set; docs/10 2026-12-08): fixed per release rather than the commit time, so a local build of an uncommitted tree and CI's build of the committed one give the same bytes.",
+  "_comment": "docs/13 rule (2026-10-06): every published package has ONE build number on all six subdirs. `release` = the number every subdir must carry (a release may rebuild one package only: 2026-12-04 flang-zig 1 = the macOS fold fix, docs/10; 2026-12-07 lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2 = the upstream-zig switch, published from E6 + CI's linux-aarch64); `hotfixes` = declared per-subdir rebuilds between releases (also listed in docs/14); `next_release` = the numbers the next release (zig 0.17 wave or upstream-zig switch) will use. `retain` = {version: {package: [builds]}}: release builds a published consumer pins exactly (the 23.1.1 entries were dropped: 6/7/11 on 2026-12-04, 5/6/10 on 2026-12-05 when the universe trim deleted them with their r-zig-toolchain consumers; r-zig-compilers 4.6.2 _11.._15 23.1.5 lld 0 / flang 0 / flang-rt 1 / llvm-openmp 1, 2026-12-03); 23.1.5 flang-zig 1 (the macOS fold fix, release until 2026-12-07; r-zig-pixi build 16 consumes it); 2026-12-14 (decision 19a): the 2026-12-07 set (lld 1 / flang 2 / flang-rt 2 / llvm-openmp 2) dropped, no published consumer pins it; flang-zig 0/1 + lld-zig 0 + flang-rt-zig 1 stay for r-zig-compilers 15-17, llvm-openmp 1 stays for their pixi.lock files (a fresh solve takes any zig_* build). prune-universe.py never deletes them, even after a newer release or version (consumer contract, docs/14; keyed by version since the 23.1.5 release, 2026-11-11). Remove an entry only when no published consumer pins it any more. `source_date_epoch` = the fixed timestamp every package of the next release is stamped with (scripts/canonicalize-conda.py via rb-stage / the CI stage action, unless SOURCE_DATE_EPOCH is set; docs/10 2026-12-08): fixed per release rather than the commit time, so a local build of an uncommitted tree and CI's build of the committed one give the same bytes. 2026-12-17 (decision 38a): the wasm release (lld 3 / flang 5 / flang-rt 5 / llvm-openmp 5 on six subdirs, flang-zig-wasm32/64 0 on linux-64 only; check-build-alignment.py and prune-universe.py cover the four six-subdir packages, the wasm compilers are not pruned) published; the 2026-12-16 set (lld 2 / flang 4 / flang-rt 4 / llvm-openmp 4) joins retain for r-zig-pixi wave 19, the _3 set stays until that wave ships.",
   "version": "23.1.5",
   "release": {
-    "lld-zig": 2,
-    "flang-zig": 4,
-    "flang-rt-zig": 4,
-    "llvm-openmp": 4
-  },
-  "next_release": {
     "lld-zig": 3,
     "flang-zig": 5,
     "flang-rt-zig": 5,
@@ -15,24 +9,29 @@
     "flang-zig-wasm32": 0,
     "flang-zig-wasm64": 0
   },
+  "next_release": {},
   "hotfixes": [],
   "retain": {
     "23.1.5": {
       "lld-zig": [
-        0
+        0,
+        2
       ],
       "flang-zig": [
         0,
         1,
-        3
+        3,
+        4
       ],
       "flang-rt-zig": [
         1,
-        3
+        3,
+        4
       ],
       "llvm-openmp": [
         1,
-        3
+        3,
+        4
       ]
     }
   },

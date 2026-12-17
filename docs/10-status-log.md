@@ -19,6 +19,12 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2026-12-17:** lld-zig `_3` / flang-zig `_5` / flang-rt-zig `_5` /
+llvm-openmp `_5` on six subdirs plus the WebAssembly compilers
+flang-zig-wasm32 / flang-zig-wasm64 `_0` (linux-64) are the published
+release (commit 0a35a50, CI run 49848253776, entry 2026-12-17): linux
+builds without ASLR, no .pyc. The `_4` and `_3` sets stay (retain).
+
 **2026-12-16:** flang-zig `_4` / flang-rt-zig `_4` / llvm-openmp `_4`
 with lld-zig `_2` (main 19ed516, CI run 49560880108) are the published
 release (entry 2026-12-16): libomp without host-library probes, no lld-zig
@@ -103,6 +109,48 @@ switches to this release.
    unrun.
 7. Hygiene: `docs/11-r-integration.md` duplicate; `docs/12` drafts stay
    unfiled by decision.
+
+## 2026-12-17 — release PUBLISHED: lld-zig 3 / flang-zig 5 / flang-rt-zig 5 / llvm-openmp 5 + flang-zig-wasm32/64 0 (commit 0a35a50, CI run 49848253776; decision 38a)
+
+**Gate (decision 34c, linux-64 only):** all 7 linux-64 packages of CI run
+49848253776 (feat/flang-wasm 0a35a50, ubuntu-26.04, ASLR off) are
+byte-identical to omega's independent chain of 38c9ef8 (same recipe tree,
+2026-12-16 16:30–17:29Z; 0a35a50 adds only the CI wasm job). Whole-file
+sha256:
+
+| package | sha256 (CI = omega) |
+|---|---|
+| llvm-zig _203c1ce_3 (not published) | 51e961845710080a9f3f56bd4774232aca39b049f4b226b9400ddfc2291b8070 |
+| lld-zig _3 | 6b4906a64c4ab731ee5aa3e862b948f1ba43347bf4847dc9d3fca78ec2fc5d8c |
+| flang-zig _5 | 7060fc6950822ba8f2a1097c12adbca6312107dcd9eb7614b8396a3ec1d70272 |
+| flang-rt-zig _5 | 1ee48032614410a961d368679696098d507e3d9f8c2a468e6cb0c87fb5e40e29 |
+| llvm-openmp _5 | e70e4c5d0440d862ecec906b9606d4093a5fc8efa42b2ad99d9c0367bf9302c6 |
+| flang-zig-wasm32 _0 | 57e49e87aeae173737aeb224d9c74c92882484710d81b5291afe5f4243f3b0be |
+| flang-zig-wasm64 _0 | 61ced483abd8720999759e71adc27e039b371c0447bc2df43381ee8ba9dc0cb4 |
+
+Every other job of the run passed: builds and recipe tests on five native
+subdirs, the four win-arm64 cross builds, smoke on all six subdirs.
+
+**Published (gamma, `rattler-build upload prefix --channel universe
+--skip-existing`, ~/.pixi/bin/pixi):** 26 files from the run's channel
+artifacts: lld-zig 3, flang-zig 5, flang-rt-zig 5, llvm-openmp 5 on all six
+subdirs, flang-zig-wasm32 0 and flang-zig-wasm64 0 on linux-64. Before the
+upload none of the 26 existed (404 each) and the prefix.dev credential was
+live. After it, all 26 were downloaded back from universe: 26/26 sha256
+match. `check-build-alignment.py` against the live channel: OK. llvm-zig
+not uploaded.
+
+**build-alignment.json:** release = the numbers above, `next_release` = {},
+retain 23.1.5 adds lld-zig 2 / flang-zig 4 / flang-rt-zig 4 /
+llvm-openmp 4: r-zig-pixi relocked its wave 19 to the `_4` set (its
+decision S3 a) and checked it on all six subdirs (build, toolchain,
+verify-tree, smoke, rzig-test; 2026-12-16). The `_3` set stays until that
+wave ships. The alignment checker and prune-universe.py cover the four
+six-subdir packages only; the wasm compilers are never pruned by them.
+
+Files and hashes: gamma
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/wasm-release/`
+(`publish-set.txt`, `publish-set.sha256`, `omega.clean`, `ci-full.sha256`).
 
 ## 2026-12-16 (later) — wasm release gate scope, clean-up (decisions 34c, 35b, 36a/b, 37b)
 

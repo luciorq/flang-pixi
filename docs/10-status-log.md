@@ -81,6 +81,9 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
+0. **Next release in progress (branch feat/omp-coexist, decisions 41a,
+   42a):** flang-rt-zig 6 / llvm-openmp 6, libomp beside another OpenMP
+   runtime; gate in the 2026-12-17 entry.
 1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's wave 19 pins
    the `_5` set (flang-zig 5, flang-rt-zig 5, `llvm-openmp zig_*_5`,
    lld-zig 3 through flang-zig). The `_4` set was pruned 2026-12-17
@@ -107,6 +110,61 @@ switches to this release.
    step name ("against conda-forge libomp"), `stage-release.sh` reads the
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
    by decision.
+
+## 2026-12-17 — next release prepared: libomp beside another OpenMP runtime (decisions 41a, 42a; branch feat/omp-coexist)
+
+**Request (r-zig-pixi runtime-capabilities, branch docs-runtime-capabilities
+a0fab67):** R with our libomp fails in a process that has a second OpenMP
+runtime: macOS beside torch's/scikit-learn's libomp crashes or aborts with
+"OMP: Error #15" (5 of 60 runs pass); Linux beside MKL's libiomp5 and
+Windows x64 beside MKL's libiomp5md.dll abort with Error #15. Two causes:
+(1) macOS only: libomp.dylib exported 22 weak C++ template symbols, which
+dyld merges across the two runtimes; (2) every libomp registers itself for
+the process and the second one aborts. r-zig's prototype (its flags on
+linux-64, linux-aarch64, osx-64, osx-arm64) passed 60/60 on macOS arm64
+beside torch 2.15 and scikit-learn 1.10, 40/40 on linux-64 beside torch,
+MKL's libiomp5 and libgomp, data.table's 11,129 tests with 8 threads, and
+R's make check on six subdirs. Windows was only checked by renaming the
+registration variable in our shipped DLL (10/10 beside MKL).
+
+**What the registration is (LLVM 23.1.5 `kmp_runtime.cpp`):**
+`__kmp_register_library_startup` writes `__KMP_REGISTERED_LIB_<pid>` (env
+var, plus a /dev/shm file via shm_open on Linux); finding a live neighbour
+aborts unless `KMP_DUPLICATE_LIB_OK` is true, which only sets
+`__kmp_duplicate_library_ok`, read by nothing else. Returning at once is
+the same as `KMP_DUPLICATE_LIB_OK=TRUE` for every process, minus the env
+var and the shm file. Registration is the only shm_open/shm_unlink caller.
+
+**Changes (flang-rt-zig recipe only):**
+- `0002-openmp-no-duplicate-runtime-registration.patch`: both functions
+  return at once, unconditionally (r-zig's prototype had an
+  `RZ_OMP_PRIVATE` guard; decision 41a: no switch).
+- build.sh, osx-*: `-Wl,-unexported_symbol,__Z*` in `OMP_LDFLAGS`
+  (ld64.lld). Must ship with the patch: the duplicate check used to hide
+  cause 1.
+- Tripwires: macOS libomp.dylib exports no `__Z*` and no weak external
+  symbol; Linux libomp.so imports neither shm_open nor shm_unlink (proves
+  the patch is in; librt may drop out of NEEDED).
+- llvm-openmp `about.description`: no longer refuses a second runtime;
+  `KMP_DUPLICATE_LIB_OK` has no effect.
+- `run_constraints: intel-openmp <0.0a0` kept (decision 42a); revisit after
+  a Windows test beside MKL on a real build.
+- Build number 6 (flang-rt-zig and llvm-openmp; flang-rt-zig unchanged
+  otherwise). `next_release` flang-rt-zig 6 / llvm-openmp 6; lld-zig 3 /
+  flang-zig 5 not rebuilt for release. `source_date_epoch` stays
+  1797379200, so CI's rebuilt lld-zig 3 and flang-zig 5 must equal the
+  published files.
+
+**Gate before publishing:** CI (`build.yml`, six targets) green; its
+linux-64 packages equal an omega chain of the same commit; its lld-zig 3 /
+flang-zig 5 equal universe's; r-zig-pixi runs
+`prototypes/tests/two-openmp-windows.R` (mkl-first, r-first) against CI's
+win-64 libomp.dll.
+
+Zig-toolchain-core: nothing moves there now (a libomp source patch and a
+libomp-only link flag). A generic Mach-O check for exported weak/C++
+symbols could later serve all three repos (register rule: shared code only
+from the release after the current one).
 
 ## 2026-12-17 (test) — `test.yml` against universe: the `_5` set green on all six runners
 

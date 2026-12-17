@@ -58,6 +58,13 @@ source:
       # default-tool probe, libmemkind.so probe): decision 22a, r-zig request
       # L1, docs/10 2026-12-15. flang-pixi patch, not upstream.
       - 0001-openmp-no-host-library-probes.patch
+      # libomp neither registers itself for the process nor aborts when
+      # another OpenMP runtime is registered (OMP Error #15), so it can share
+      # a process with torch's/scikit-learn's libomp or MKL's libiomp5:
+      # decision 41a, r-zig-pixi runtime-capabilities request, docs/10
+      # 2026-12-17. flang-pixi patch, not upstream. macOS also needs the
+      # -unexported_symbol link flag in build.sh (same decision).
+      - 0002-openmp-no-duplicate-runtime-registration.patch
   # Upstream zig 0.17.1 for the BUILD platform (zig_source == "upstream",
   # docs/19 §6a.1; user decision P38, 2026-12-06): the ziglang.org archive,
   # which rattler-build unpacks (a PyPI .whl it would not, E1). Cross builds
@@ -184,7 +191,11 @@ build:
   #    (decision 21a); canonicalize-conda from core v0.3.1.
   # 5 (next release, not yet released): built with llvm-zig 3 / flang-zig 5
   #    (WebAssembly backend added, decision 28b, 2026-12-15); pins lld-zig 3.
-  number: 5
+  #    Published 2026-12-17.
+  # 6 (next release, not yet released): libomp can share a process with
+  #    another OpenMP runtime (0002 patch; macOS -unexported_symbol,__Z*;
+  #    decision 41a, 2026-12-17). flang-rt-zig is rebuilt with it unchanged.
+  number: 6
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
   # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,
@@ -367,6 +378,14 @@ outputs:
       license: Apache-2.0 WITH LLVM-exception
       license_file: openmp/LICENSE.TXT
       summary: LLVM OpenMP runtime (libomp) built with zig; conda-forge llvm-openmp's name, a zig_* build
+      description: |
+        The LLVM OpenMP runtime, built with zig, under conda-forge's
+        llvm-openmp name with zig_* build strings. Unlike upstream's libomp,
+        it does not register itself for the process and does not refuse a
+        second OpenMP runtime: it can share a process with another libomp
+        or Intel's libiomp5 instead of aborting with "OMP: Error #15".
+        KMP_DUPLICATE_LIB_OK therefore has no effect. On macOS it exports
+        no C++ symbols, so dyld cannot merge it with another runtime's.
       repository: https://github.com/llvm/llvm-project
 
   # --- the Fortran runtime ----------------------------------------------------

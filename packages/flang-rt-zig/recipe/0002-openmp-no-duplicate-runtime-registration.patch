@@ -1,0 +1,42 @@
+flang-pixi patch (decision 41a, 2026-12-17; r-zig-pixi runtime-capabilities
+request), not an upstream backport.
+
+Each libomp registers itself for the process (an environment variable
+__KMP_REGISTERED_LIB_<pid>, plus a /dev/shm file on Linux) and aborts with
+"OMP: Error #15" when it finds another live runtime registered, unless
+KMP_DUPLICATE_LIB_OK is true. R with this libomp then cannot share a
+process with torch's or scikit-learn's bundled libomp (macOS) or MKL's
+libiomp5 (Linux, Windows). Nothing else in the runtime reads that state,
+so both functions return at once: the same as KMP_DUPLICATE_LIB_OK=TRUE
+for every process, without the env var and the shm file. On Linux the
+runtime no longer calls shm_open/shm_unlink (the build's tripwire checks
+that), so libomp.so may no longer need librt.
+
+On macOS this patch must ship with -Wl,-unexported_symbol,__Z* (build.sh):
+zig's Mach-O link exported weak C++ template symbols, which dyld merges
+across two runtimes; the registration check used to hide that.
+
+--- a/openmp/runtime/src/kmp_runtime.cpp
++++ b/openmp/runtime/src/kmp_runtime.cpp
+@@ -6703,6 +6703,12 @@
+ #endif
+ 
+ void __kmp_register_library_startup(void) {
++  // flang-pixi: this libomp neither looks for nor announces itself to
++  // another OpenMP runtime in the process (no __KMP_REGISTERED_LIB_<pid>
++  // env var or /dev/shm file), so it can share a process with another
++  // libomp/libiomp5 instead of aborting with OMP Error #15. As if
++  // KMP_DUPLICATE_LIB_OK=TRUE were always set.
++  return;
+ 
+   char *name = __kmp_reg_status_name(); // Name of the environment variable.
+   int done = 0;
+@@ -6917,6 +6923,8 @@
+ } // func __kmp_register_library_startup
+ 
+ void __kmp_unregister_library(void) {
++  // flang-pixi: nothing was registered (see above).
++  return;
+ 
+   char *name = __kmp_reg_status_name();
+   char *value = NULL;

@@ -420,6 +420,13 @@ if [[ "${target_platform}" == osx-* ]]; then
   _omp_sdk="${SDKROOT:-$(xcrun --show-sdk-path 2>/dev/null || true)}"
   [[ -n "${_omp_sdk}" && -d "${_omp_sdk}/usr/lib" ]] || { echo "ERROR: no macOS SDK (SDKROOT / xcrun) for libomp's lld link" >&2; exit 1; }
   OMP_LDFLAGS="-fuse-ld=lld -L${_omp_sdk}/usr/lib"
+  # Decision 41a (2026-12-17, r-zig-pixi runtime-capabilities): the link
+  # exported 22 weak C++ template symbols (__Z*), and dyld merges weak
+  # symbols across images, so beside a second libomp (torch, scikit-learn)
+  # one runtime's thread ran the other's code on its own data. libomp's
+  # API is C; hide every C++ name. Ships with the 0002 patch (no duplicate
+  # check any more); the export tripwire at the end checks the result.
+  OMP_LDFLAGS="${OMP_LDFLAGS} -Wl,-unexported_symbol,__Z*"
 fi
 
 cmake -G Ninja -S runtimes -B build \
@@ -808,6 +815,10 @@ case "${target_platform}" in
       grep -qE " ${_s}\$" <<<"${_omp_syms}" || _tw_fail "libomp.so does not export ${_s}"
     done
     _omp_cxx=$(grep -v '\*UND\*' <<<"${_omp_syms}" | grep -cE ' _ZN?St|__cxa_|__gxx_' || true)
+    # 0002 patch (decision 41a): registration was the only caller of
+    # shm_open/shm_unlink, so importing either means the patch is missing.
+    _omp_shm=$(grep '\*UND\*' <<<"${_omp_syms}" | grep -cE ' shm_(open|unlink)(@|$)' || true)
+    [[ "${_omp_shm}" == 0 ]] || _tw_fail "libomp.so imports shm_open/shm_unlink: the duplicate-runtime registration is still in (0002 patch, decision 41a)"
     ;;
   osx-*)
     _omp_syms=$(nm -gU "${PREFIX}/lib/libomp.dylib")
@@ -822,6 +833,13 @@ case "${target_platform}" in
     _omp_id=$(otool -D "${PREFIX}/lib/libomp.dylib" | tail -1)
     [[ "${_omp_id}" == "@rpath/libomp.dylib" ]] || _tw_fail "libomp.dylib install name is ${_omp_id}, conda-forge's is @rpath/libomp.dylib"
     _omp_cxx=$(grep -cE ' __ZN?St|___cxa_|___gxx_' <<<"${_omp_syms}" || true)
+    # Decision 41a: no C++ name and no weak definition may be exported,
+    # or dyld merges it with another libomp's (-unexported_symbol,__Z*).
+    _omp_z=$(grep -cE ' __Z' <<<"${_omp_syms}" || true)
+    [[ "${_omp_z}" == 0 ]] || _tw_fail "libomp.dylib exports ${_omp_z} C++ (__Z*) symbols (decision 41a: -unexported_symbol,__Z*)"
+    _omp_wk=$(nm -gUm "${PREFIX}/lib/libomp.dylib")
+    _omp_weak=$(grep -c 'weak external' <<<"${_omp_wk}" || true)
+    [[ "${_omp_weak}" == 0 ]] || _tw_fail "libomp.dylib exports ${_omp_weak} weak external symbols; dyld would merge them across runtimes (decision 41a)"
     ;;
 esac
 [[ "${_omp_cxx:-0}" == 0 ]] || _tw_fail "libomp exports ${_omp_cxx} C++ runtime symbols — zig's static libc++ leaked into the export table"

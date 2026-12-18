@@ -7,7 +7,12 @@ the 2026-12-04 version is in git history (9a70481).
 
 ## Where things stand
 
-- **Current release (2026-12-17): lld-zig `_3` / flang-zig `_5` /
+- **2026-12-18: flang-rt-zig `_6` / llvm-openmp `_6` published** on six
+  subdirs (CI run 50186966776, commit 3b62029, decision 43a): libomp
+  shares a process with another OpenMP runtime (patch 0002, macOS
+  `-unexported_symbol,__Z*`). Byte-gated against omega; two-runtime tests
+  pass on linux-64, win-64, win-arm64. docs/10 2026-12-18.
+- **Release before it (2026-12-17): lld-zig `_3` / flang-zig `_5` /
   flang-rt-zig `_5` / llvm-openmp `_5` on all six subdirs, plus
   flang-zig-wasm32 / flang-zig-wasm64 `_0` on linux-64**, LLVM 23.1.5
   built with **upstream zig 0.17.1** (ziglang.org tarball, sha-pinned in
@@ -34,7 +39,7 @@ the 2026-12-04 version is in git history (9a70481).
   from emscripten-forge. CI job `wasm` ("4 flang-zig-wasm (linux-64)")
   builds them after flang-rt.
 - **Retained** (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig
-  0, 2 / flang-zig 0, 1, 3 / flang-rt-zig 1, 3 / llvm-openmp 1, 3 (the
+  0, 2 / flang-zig 0, 1, 3 / flang-rt-zig 1, 3, 5 / llvm-openmp 1, 3, 5 (the
   `_4` set was pruned 2026-12-17, decision 40a).
   The `_3` set (with lld 2) goes once r-zig-pixi's wave 19 ships on `_5`
   (docs/10 "Next actions" 1); 0/1 stay for r-zig-compilers 15–17.

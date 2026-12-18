@@ -1,8 +1,11 @@
 # flang-pixi
 
-Build **LLVM Flang** for Linux, macOS and Windows using the conda-forge
-**`zig cc` / `zig c++`** toolchain, packaged as conda packages with
-standalone **rattler-build**, driven by **Pixi** tasks.
+Build **LLVM Flang** for Linux, macOS and Windows with **`zig cc` /
+`zig c++`** as the C/C++ compiler, packaged as conda packages with
+standalone **rattler-build**, driven by **Pixi** tasks. Release builds use
+the upstream zig 0.17.1 archive from ziglang.org, sha-pinned in each
+recipe; conda-forge's `compiler('zig')` is kept as a check path
+(`--variant zig_source=conda`).
 
 **Why:** [`r-zig-pixi`](../r-zig-pixi) builds R from source with `zig cc` /
 `zig c++`. Zig has no Fortran frontend, so R's Fortran (LAPACK, BLAS, CRAN
@@ -14,20 +17,30 @@ miscompile that returns silently wrong LAPACK results. Since 2026-10-03 it
 uses this project's flang on every platform it builds — see
 [`docs/11-r-zig-integration.md`](docs/11-r-zig-integration.md).
 
-> **Status (2026-11-12): LLVM 23.1.5 published on all six subdirs**
-> (linux-64, linux-aarch64, osx-64, osx-arm64, win-64, win-arm64), built
-> with conda-forge zig 0.17.0. On prefix.dev
-> [`universe`](https://prefix.dev/channels/universe): `lld-zig` build 0,
-> `flang-zig` build 0, `flang-rt-zig` build 1 and `llvm-openmp` build 1
-> (`zig_*` build strings — the channel's own libomp, built by the
-> flang-rt-zig recipe). `test.yml` run 43339367038 (smoke, Fortran OpenMP,
-> and the zig-cc/flang ABI probe on the unix runners) is green on GitHub's
-> six native runners. The 23.1.1 builds that published consumers pin stay
-> on the channel (`retain` in `scripts/build-alignment.json`). Every binary
-> links zig's **static** libc++, and build-time tripwires reject shared C++
-> runtimes, glibc above 2.17 and macOS floors above 11.0.
+> **Status (2026-12-18): LLVM 23.1.5 on all six subdirs** (linux-64,
+> linux-aarch64, osx-64, osx-arm64, win-64, win-arm64). On prefix.dev
+> [`universe`](https://prefix.dev/channels/universe): `lld-zig` build 3,
+> `flang-zig` build 5, `flang-rt-zig` build 6 and `llvm-openmp` build 6
+> (`zig_*` build strings; build 6 published 2026-12-18), plus the WebAssembly compilers
+> `flang-zig-wasm32` / `flang-zig-wasm64` build 0 on linux-64 (published
+> 2026-12-17). Older builds that published consumers pin stay on the
+> channel (`retain` in `scripts/build-alignment.json`).
+>
+> - **Reproducible:** every release since 2026-12-13 is byte-gated. CI's
+>   build and an independent host build of the same commit must produce
+>   identical `.conda` files before anything is uploaded.
+> - **libc-only at load time:** every binary links zig's **static**
+>   libc++. Build-time tripwires reject shared C++ runtimes, glibc above
+>   2.17, and macOS floors above 11.0.
+> - **Tested:** `test.yml` checks what is on universe on six native GitHub
+>   runners (last green 2026-12-17 on the build-5 set).
+>
+> **libomp coexists:** since build 6 the channel's libomp shares a
+> process with another OpenMP runtime (MKL's, conda-forge's) instead of
+> aborting with "OMP Error #15"; `KMP_DUPLICATE_LIB_OK` is not needed.
+>
 > [`docs/10-status-log.md`](docs/10-status-log.md) is the authoritative
-> record.
+> record; [`RESTART_PROMPT.md`](RESTART_PROMPT.md) is the map.
 
 ## Using the packages
 
@@ -42,10 +55,20 @@ pixi add flang-zig flang-rt-zig    # lld-zig and llvm-openmp come as dependencie
 ```
 
 Every conda-forge package in that environment that depends on
-`llvm-openmp` then shares the channel's libomp. Pin by version and build
-number (`flang-zig ==23.1.5`, build number 0; flang-rt-zig build number 1);
-flang-zig pins its lld-zig by build string itself. docs/14 lists the
-published files.
+`llvm-openmp` then shares the channel's libomp. To pin a release, pin the
+build string, for example `flang-zig ==23.1.5 zig_*_5` and
+`flang-rt-zig ==23.1.5 zig_*_6`; flang-zig pins its lld-zig by build
+string itself. On macOS flang-zig links with Apple's `ld` and does not
+depend on lld-zig. docs/14 lists the published files.
+
+The WebAssembly compilers (`bin/wasm32-unknown-emscripten-flang`,
+`bin/wasm64-unknown-emscripten-flang`, linux-64 only) compile Fortran to
+wasm objects (`-c`). The wasm runtime and emscripten come from
+emscripten-forge:
+
+```bash
+pixi add flang-zig-wasm32        # or flang-zig-wasm64
+```
 
 ## Quick start
 
@@ -56,10 +79,18 @@ pixi run smoke        # compile and run tests/*.f90 with the result
 pixi run abi-probe    # do `zig cc` and our flang agree on calling conventions?
 ```
 
-Tools come from `pixi.lock`: rattler-build 0.80 (standalone, through
-`scripts/rb-stage.sh` / `.bat`, not `pixi publish`), with pixi 0.84.2 (the
-version CI pins). On a win-64 host use the `-winarm` task variants to
-cross-build win-arm64 after `build-all`.
+Tools come from `pixi.lock`: rattler-build 0.81.0 (standalone, through
+`scripts/rb-stage.sh` / `.bat`, not `pixi publish`), with pixi 0.87.0 (the
+version CI pins; use the user-installed `~/.pixi/bin/pixi`). On a win-64
+host use the `-winarm` task variants to cross-build win-arm64 after
+`build-all`. The wasm compilers build from
+`packages/flang-zig/recipe/wasm.yaml` after stage 3 (CI job
+`4 flang-zig-wasm`).
+
+For a build you mean to compare bytes with, build from
+`git archive <commit>`, never from the working tree. The
+`source_date_epoch` of each release is fixed in
+`scripts/build-alignment.json`.
 
 `abi-probe` is the gate before wiring the compiler into r-zig-pixi: it links a
 `zig cc`-compiled C caller against flang-compiled Fortran and checks
@@ -80,12 +111,16 @@ conventions whose mismatch produces silently wrong numbers rather than a crash.
    ▼              ▼               ▼                     ▼
  llvm-zig ─host─► lld-zig ─run─► flang-zig ─build─► flang-rt-zig + llvm-openmp
  (build-only)                    (the Fortran compiler)
+     │
+     └────── stage 4 (linux-64) ──► flang-zig-wasm32 / flang-zig-wasm64
 ```
 
 Four recipes, built in order, handed between stages through a local conda
 channel at `./channel`. llvm-zig is a build-time input only and is never
-published; the consumer set is lld-zig, flang-zig, flang-rt-zig and
-llvm-openmp.
+published. The consumer set is lld-zig, flang-zig, flang-rt-zig,
+llvm-openmp and the two wasm compilers. Every package goes through
+`scripts/canonicalize-conda.py`, and Linux builds run with ASLR off
+(`setarch -R`), so the same commit gives the same bytes.
 
 **Why we build LLVM ourselves instead of using conda-forge's `llvmdev`:**
 `zig c++` statically links its own bundled libc++ and strips any `-stdlib=` flag,
@@ -97,25 +132,22 @@ includes the experiment that establishes it.
 ## Platform matrix
 
 Ordered by value to r-zig-pixi, not by ease. The last column is what
-r-zig-pixi used before this project; today it uses flang-zig on every
-platform it builds (linux-64 since 2026-10-03; win-arm64 from its release
-11).
+r-zig-pixi used before this project; today it uses flang-zig on all six
+subdirs.
 
-| target | build machine | mode | r-zig-pixi before flang-pixi |
+| target | release build (`build.yml`) | mode | r-zig-pixi before flang-pixi |
 |---|---|---|---|
-| linux-64 | linux-64 | native | conda-forge `flang` — the **parity harness** while the others were brought up |
-| **osx-arm64** | osx-arm64 | native | `gfortran`, **`-O1` cap** for a miscompile ← highest value |
-| **osx-64** | osx-64 (omicron under Rosetta) | native | `gfortran` |
-| **win-64** | win-64 | native | MinGW `gfortran` — needs a **MinGW-ABI** flang |
-| linux-aarch64 | **linux-64** | **cross** | `gfortran` |
-| **win-arm64** | **win-64** | **cross only** | n/a |
+| linux-64 | ubuntu-26.04 | native | conda-forge `flang`, the **parity harness** while the others were brought up |
+| **osx-arm64** | macos-26 | native | `gfortran`, **`-O1` cap** for a miscompile ← highest value |
+| **osx-64** | macos-26-intel | native | `gfortran` |
+| **win-64** | windows-2025 | native | MinGW `gfortran`; needs a **MinGW-ABI** flang |
+| linux-aarch64 | ubuntu-26.04-arm | native (cross from linux-64 also works) | `gfortran` |
+| **win-arm64** | windows-2025, smoke on windows-11-arm | **cross from win-64** | n/a |
 
-Cross-*OS* building is impossible: conda-forge publishes each `zig_<target>`
-package only into subdirs of the same OS family. And `zig_win-arm64` ships
-**only** in the win-64 subdir, so win-arm64 cannot host its own build at all.
-linux-aarch64 is cross-built on gamma (linux-64) and tested natively on
-GitHub's arm runner. Details in
-[`docs/05-platform-matrix.md`](docs/05-platform-matrix.md).
+win-arm64 is cross-built because the conda-forge `zig_win-arm64` toolchain
+ships only in the win-64 subdir, and the release pipeline keeps that path.
+Details in [`docs/05-platform-matrix.md`](docs/05-platform-matrix.md) and
+[`docs/08-ci.md`](docs/08-ci.md).
 
 On Windows the build deliberately targets **MinGW-w64/UCRT**
 (`x86_64-w64-windows-gnu`), not the `x86_64-windows-msvc` that `zig_win-64`
@@ -137,20 +169,26 @@ Start at [`docs/README.md`](docs/README.md). The documents that matter most:
   for, the interface they consume, and the priority order**
 - [13 — zig-feedstock coupling](docs/13-zig-feedstock-coupling.md) — the glibc
   floor and the one-build-number-per-release rule
-- [14 — Publishing runbook](docs/14-publishing-runbook.md) — the published files
-  and the per-host upload commands
+- [14 — Publishing runbook](docs/14-publishing-runbook.md) — the published files,
+  the byte gate and the upload / prune commands
+- [18 — Static R channel vision](docs/18-static-r-channel-vision.md) — the
+  libc-only load-time rule and why llvm-openmp uses conda-forge's name
 
 ## Layout
 
 ```
 pixi.toml              workspace root: dev tools + task graph
-packages/              four recipes (llvm-zig, lld-zig, flang-zig, flang-rt-zig
-                       with its llvm-openmp output), each with recipe/ and build scripts
+packages/              four recipes (llvm-zig, lld-zig, flang-zig with wasm.yaml for
+                       the wasm compilers, flang-rt-zig with its llvm-openmp output),
+                       each with recipe/ and build scripts
 scripts/               stage 0 probes, rb-stage build driver, smoke/ABI/OpenMP tests,
-                       publishing helpers (prune, alignment check, staging)
+                       canonicalizer, load-time and stdlib-floor checks,
+                       publishing helpers (build-alignment.json, prune, alignment check)
 tests/                 Fortran programs the smoke test compiles and runs
 docs/                  design, reference and status
-.github/workflows/     build.yml (GHA build matrix, unrun) and test.yml (six native runners)
+.github/workflows/     build.yml (six-subdir release build + wasm, manual publish)
+                       and test.yml (validates universe on six native runners)
+RESTART_PROMPT.md      current state and decisions, read first in a new session
 ```
 
 ## Relationship to conda-forge

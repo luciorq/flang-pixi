@@ -1,18 +1,20 @@
 name: build
 
-# Phase 1 of the GitHub-hosted-runner plan (docs/08-ci.md, docs/15 §3):
+# The release build (docs/08-ci.md, docs/14-publishing-runbook.md):
 #
 #   census   — every runner label: cores / RAM / free disk + the stage-0 zig probe
 #   stages   — llvm → lld → flang → flang-rt → smoke, one job per stage per
 #              target, channel/ handed between jobs as an artifact
+#   wasm     — flang-zig-wasm32 / flang-zig-wasm64 on linux-64, after flang-rt
 #   win-arm64 cross-built on windows-2025 from the win-64 artifacts, validated
 #              on windows-11-arm
 #   publish  — manual only, consumer set only (never llvm-zig), needs
-#              secrets.PREFIX_API_KEY
+#              secrets.PREFIX_API_KEY. Releases so far were uploaded from a
+#              host after the byte gate instead (docs/14).
 #
-# Which targets actually build is an input (default: linux-aarch64 — the one
-# platform GHA gives us that we have no hardware for). Building the x86/macOS
-# targets here is a measurement exercise first (docs/15 §2.9 / docs/08).
+# Which targets build is an input. A release runs all six; the linux-64
+# packages must match an independent host build of the same commit
+# byte for byte before anything is published.
 #
 # Everything is driven by standalone rattler-build, NOT `pixi publish`:
 # pixi publish panics on cross targets (docs/12 draft 1) and the pixi-build

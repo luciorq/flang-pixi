@@ -6,8 +6,11 @@ tasks (the `pixi-build-rattler-build` backend was the original plan; retired
 as a build path 2026-09-18, docs/06).
 
 **LLVM 23.1.5 is published on prefix.dev `universe` for all six subdirs
-(2026-11-12): lld-zig 0, flang-zig 0, flang-rt-zig 1, llvm-openmp 1
-(`zig_*` builds); consumers list universe before conda-forge.**
+(2026-12-18): lld-zig 3, flang-zig 5, flang-rt-zig 6, llvm-openmp 6
+(`zig_*` builds), plus flang-zig-wasm32 / flang-zig-wasm64 0
+on linux-64. Release builds use upstream zig 0.17.1 and are byte-gated
+(CI and an independent host build must match). Consumers list universe
+before conda-forge.**
 [`10-status-log.md`](10-status-log.md) is the single source of truth for
 what has actually been executed and what its result was — read its
 "Current state at a glance" first if you are picking this up in a new

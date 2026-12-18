@@ -12,7 +12,7 @@ successes here — a recorded failure stops the next session from repeating it.
 ## Current state at a glance
 
 *(rewritten 2026-11-12; dated lines added on top since, newest first, last
-2026-12-17. The table and the 2026-12-04 paragraph below are the
+2026-12-18. The table and the 2026-12-04 paragraph below are the
 conda-forge-zig generation's record; the 23.1.1 tables are in the entries
 2026-09-18 → 2026-10-11)*
 
@@ -20,6 +20,12 @@ Platforms ordered by value to [r-zig-pixi](11-r-zig-integration.md), not ease.
 Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
+
+**2026-12-18:** flang-rt-zig `_6` / llvm-openmp `_6` on six subdirs are
+published (CI run 50186966776, commit 3b62029, entry 2026-12-18): libomp
+shares a process with another OpenMP runtime. lld-zig `_3` / flang-zig
+`_5` and the wasm compilers `_0` are unchanged; flang-rt-zig `_5` /
+llvm-openmp `_5` join retain.
 
 **2026-12-17:** lld-zig `_3` / flang-zig `_5` / flang-rt-zig `_5` /
 llvm-openmp `_5` on six subdirs plus the WebAssembly compilers
@@ -81,12 +87,13 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-0. **Next release in progress (branch feat/omp-coexist, decisions 41a,
-   42a):** flang-rt-zig 6 / llvm-openmp 6, libomp beside another OpenMP
-   runtime; gate in the 2026-12-17 entry.
-1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's wave 19 pins
-   the `_5` set (flang-zig 5, flang-rt-zig 5, `llvm-openmp zig_*_5`,
-   lld-zig 3 through flang-zig). The `_4` set was pruned 2026-12-17
+0. ~~Next release (decisions 41a, 42a)~~ published 2026-12-18 (decision
+   43a): flang-rt-zig 6 / llvm-openmp 6. r-zig-pixi relocks its build 19
+   to `llvm-openmp ==23.1.5 zig_*_6` / flang-rt-zig 6 (flang-zig stays 5).
+1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's build 18 pins
+   flang-zig 5 / flang-rt-zig 5 (`llvm-openmp zig_*_5` joined retain with
+   flang-rt-zig 5 on 2026-12-18; drop both once no published r-zig build
+   pins them). The `_4` set was pruned 2026-12-17
    (decision 40a). Drop the `_3` set (lld 2 / flang 3 / flang-rt 3 /
    llvm-openmp 3) once wave 19 ships. Check
    that no published consumer still pins either set, then
@@ -110,6 +117,49 @@ switches to this release.
    step name ("against conda-forge libomp"), `stage-release.sh` reads the
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
    by decision.
+7. **osx-64 llvm-zig is near the 6-hour job limit:** 3h20m on earlier
+   runs, 4h57m on run 50186966776 attempt 2 (attempt 1 was cancelled at
+   the limit). Decide before the next run that rebuilds llvm-zig.
+
+## 2026-12-18 — release PUBLISHED: flang-rt-zig 6 / llvm-openmp 6 (commit 3b62029, CI run 50186966776; decision 43a)
+
+**What:** the libomp-coexistence release prepared in the 2026-12-17 entry
+(patch 0002: library registration is an early return; macOS link with
+`-Wl,-unexported_symbol,__Z*`). 12 files, two packages on six subdirs.
+lld-zig 3 / flang-zig 5 / flang-zig-wasm32/64 0 are not re-uploaded.
+
+**Gate:**
+- CI run 50186966776: green on attempt 2. Attempt 1 lost osx-64 llvm-zig
+  to the 6-hour job limit (no log); attempt 2 took 4h57m (Next actions 7).
+- libomp tripwires OK on linux-64, linux-aarch64, osx-64, osx-arm64:
+  no `__Z` exports and no weak exports on macOS, no UND
+  `shm_open`/`shm_unlink` on Linux.
+- Byte gate: CI's linux-64 flang-rt-zig 6 (e97da7ff…) and llvm-openmp 6
+  (c16c68f3…) are identical to omega's chain of `git archive 3b62029`;
+  CI's lld-zig 3, flang-zig 5, llvm-zig 3 and the wasm pair are identical
+  to the published files (source_date_epoch 1797379200 kept).
+- Two OpenMP runtimes in one process (r-zig-pixi's runtime-capabilities
+  session, with r-zig-slim build 18):
+  - linux-64 (omega, python ctypes beside conda-forge's libomp): `_5`
+    aborts with OMP Error #15 in both orders, `_6` exits 0 in both.
+    r-zig's build-19 wheel beside MKL's libiomp5: 3/3 in each order with
+    `_6`; R-first aborts with `_5`.
+  - win-64 (`zig_2c0d875_6`, sha256 1cfd1aa9…): MKL and conda-forge
+    libomp 23.1.7, both orders, 20/20.
+  - win-arm64 (`zig_6573887_6`, sha256 fe85d1c5…): conda-forge libomp
+    23.1.7, both orders, 10/10 (no MKL build exists there).
+  - macOS: tripwires only, no two-runtime run.
+
+**Publish:** uploaded from gamma
+(`pixi run rattler-build -v upload prefix --channel universe
+--skip-existing`), finished 2026-12-18T18:58:58Z; all 12 answer HEAD 303
+and download back byte-identical (12/12). Files and sha256:
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-repro/omp6-release/ci-50186966776/publish-set.sha256`.
+`check-build-alignment.py`: OK (lld 3 / flang 5 / flang-rt 6 / omp 6).
+
+**Alignment file:** release flang-rt-zig 6 / llvm-openmp 6;
+`next_release` emptied; flang-rt-zig 5 and llvm-openmp 5 added to retain
+(r-zig-pixi build 18 pins flang-rt-zig `*_5`).
 
 ## 2026-12-17 — next release prepared: libomp beside another OpenMP runtime (decisions 41a, 42a; branch feat/omp-coexist)
 

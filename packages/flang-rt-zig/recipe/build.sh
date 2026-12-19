@@ -844,3 +844,8 @@ case "${target_platform}" in
 esac
 [[ "${_omp_cxx:-0}" == 0 ]] || _tw_fail "libomp exports ${_omp_cxx} C++ runtime symbols — zig's static libc++ leaked into the export table"
 echo "libomp tripwire OK: ${_omp_n} exported functions, version nodes and API present, no C++ runtime exports (docs/18 §5.3)"
+# 0003 patch (decision 48a): omp.h compiles with -fopenmp after R's
+# `#define match Rf_match` (Rinternals.h), on every target incl. cross.
+"${ZIG_CC}" -fopenmp -I"${PREFIX}/include" -c "${RECIPE_DIR}/omp_h_match.c" -o "${SRC_DIR}/omp_h_match.o" \
+  || _tw_fail "omp.h does not compile after '#define match Rf_match' with -fopenmp (0003 patch, decision 48a)"
+echo "omp.h tripwire OK: compiles with -fopenmp after R's match remap"

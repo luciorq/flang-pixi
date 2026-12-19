@@ -339,3 +339,8 @@ for %%S in (omp_get_num_threads __kmpc_fork_call __kmpc_global_thread_num omp_ge
 )
 ver >nul
 echo libomp tripwire OK: OS DLLs + UCRT api-sets only, OpenMP API exported (docs/18 section 5.3)
+REM 0003 patch (decision 48a): omp.h compiles with -fopenmp after R's
+REM `#define match Rf_match` (Rinternals.h); compile only, so cross builds run it.
+"%ZIG_CC%" -fopenmp -I"%LIBRARY_INC%" -c "%RECIPE_DIR%\omp_h_match.c" -o "%SRC_DIR%\omp_h_match.o"
+if errorlevel 1 ( echo ERROR: omp.h does not compile after the match remap with -fopenmp - 0003 patch, decision 48a & exit /b 1 )
+echo omp.h tripwire OK: compiles with -fopenmp after the R match remap

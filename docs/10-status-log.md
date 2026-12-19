@@ -87,7 +87,10 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-0. ~~Next release (decisions 41a, 42a)~~ published 2026-12-18 (decision
+0. **Next release in progress (branch feat/omp-h-match, decision 48a):**
+   flang-rt-zig 7 / llvm-openmp 7, omp.h guards `match` against R's
+   Rinternals.h remap; gate in the 2026-12-19 entry.
+0b. ~~Release (decisions 41a, 42a)~~ published 2026-12-18 (decision
    43a): flang-rt-zig 6 / llvm-openmp 6. r-zig-pixi relocks its build 19
    to `llvm-openmp ==23.1.5 zig_*_6` / flang-rt-zig 6 (flang-zig stays 5).
 1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's build 18 pins
@@ -140,6 +143,40 @@ switches to this release.
    from core (`ztc.query_words.target()`, rule group M-21; the strip flag
    only on real links); check `scripts/canonicalize-conda.py` is a byte
    copy of its tag (v0.3.1, tree c9b7f1db…5940); byte gate as usual.
+
+## 2026-12-19 — next release prepared: omp.h compiles after R's `match` remap (decision 48a; branch feat/omp-h-match)
+
+**Finding (r-zig-pixi, CRAN compat rerun on linux-64):** omp.h's two
+`#pragma omp begin declare variant match(device={kind(host|nohost)})`
+blocks (omp.h:545-552, inside `#if _OPENMP >= 201811`) are macro-expanded
+under -fopenmp. R's Rinternals.h:996 has `#define match Rf_match` (unless
+R_NO_REMAP), so a C file including R's headers before omp.h fails with
+"expected 'match', 'adjust_args', or 'append_args' clause". 1 of 900 CRAN
+packages (cartogramR). Upstream LLVM main still has the unguarded blocks;
+conda-forge's llvm-openmp ships the same header. No upstream report
+(decision 49b).
+
+**Checked on gamma (zig 0.17.1, the omp.h of our published `_6`):** the
+failure reproduces for x86_64-linux-gnu.2.17, aarch64-macos and
+x86_64-windows-gnu; push_macro/#undef/pop_macro around the two blocks
+compiles on all three, `match` works again after the header, and the
+header still compiles without -fopenmp. Of R's remaps only `match`
+collides with a word in those pragmas.
+
+**Change:**
+- `0003-openmp-omp-h-guard-match-macro.patch` on `omp.h.var`.
+- Tripwire in build.sh and build.bat: `omp_h_match.c` (the remap, then
+  `#include <omp.h>`) compiles with `${ZIG_CC} -fopenmp` against the
+  installed header; compile only, so the cross builds run it too.
+- flang-rt-zig 7 / llvm-openmp 7 (`next_release`); lld-zig 3 / flang-zig 5
+  unchanged; `source_date_epoch` stays 1797379200, so CI's rebuilt lld-zig
+  3 / flang-zig 5 must equal the published files.
+- llvm-openmp `about.description` mentions the header fix.
+
+**Gate (to do):** omega chain of `git archive <commit>` (linux-64), CI
+`build.yml` on six targets (osx-64 llvm-zig took 4h57m last time, Next
+actions 7), linux-64 byte check against omega, the omp.h tripwire line on
+every target, then the publish decision.
 
 ## 2026-12-18 — release PUBLISHED: flang-rt-zig 6 / llvm-openmp 6 (commit 3b62029, CI run 50186966776; decision 43a)
 

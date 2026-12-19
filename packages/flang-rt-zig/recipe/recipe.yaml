@@ -65,6 +65,12 @@ source:
       # 2026-12-17. flang-pixi patch, not upstream. macOS also needs the
       # -unexported_symbol link flag in build.sh (same decision).
       - 0002-openmp-no-duplicate-runtime-registration.patch
+      # omp.h guards `match` around its two `begin declare variant match(...)`
+      # pragmas, so R's `#define match Rf_match` (Rinternals.h) before omp.h
+      # still compiles with -fopenmp: decision 48a, r-zig-pixi request
+      # (CRAN cartogramR), docs/10 2026-12-19. flang-pixi patch, not
+      # upstream. build.sh / build.bat compile omp_h_match.c as the check.
+      - 0003-openmp-omp-h-guard-match-macro.patch
   # Upstream zig 0.17.1 for the BUILD platform (zig_source == "upstream",
   # docs/19 §6a.1; user decision P38, 2026-12-06): the ziglang.org archive,
   # which rattler-build unpacks (a PyPI .whl it would not, E1). Cross builds
@@ -192,10 +198,13 @@ build:
   # 5 (next release, not yet released): built with llvm-zig 3 / flang-zig 5
   #    (WebAssembly backend added, decision 28b, 2026-12-15); pins lld-zig 3.
   #    Published 2026-12-17.
-  # 6 (next release, not yet released): libomp can share a process with
-  #    another OpenMP runtime (0002 patch; macOS -unexported_symbol,__Z*;
-  #    decision 41a, 2026-12-17). flang-rt-zig is rebuilt with it unchanged.
-  number: 6
+  # 6: libomp can share a process with another OpenMP runtime (0002
+  #    patch; macOS -unexported_symbol,__Z*; decision 41a, 2026-12-17).
+  #    flang-rt-zig is rebuilt with it unchanged. Published 2026-12-18.
+  # 7 (next release, not yet released): omp.h compiles after R's
+  #    `#define match Rf_match` (0003 patch, decision 48a, 2026-12-19).
+  #    flang-rt-zig is rebuilt with it unchanged.
+  number: 7
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
   # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,
@@ -386,6 +395,8 @@ outputs:
         or Intel's libiomp5 instead of aborting with "OMP: Error #15".
         KMP_DUPLICATE_LIB_OK therefore has no effect. On macOS it exports
         no C++ symbols, so dyld cannot merge it with another runtime's.
+        Its omp.h compiles after R's `#define match Rf_match`
+        (Rinternals.h) under -fopenmp.
       repository: https://github.com/llvm/llvm-project
 
   # --- the Fortran runtime ----------------------------------------------------

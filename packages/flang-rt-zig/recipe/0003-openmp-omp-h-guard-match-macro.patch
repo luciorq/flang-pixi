@@ -1,0 +1,30 @@
+flang-pixi patch (decision 48a, 2026-12-19; r-zig-pixi request), not an
+upstream backport.
+
+omp.h's two `#pragma omp begin declare variant match(...)` blocks are
+macro-expanded under -fopenmp. R's Rinternals.h has `#define match
+Rf_match` (unless R_NO_REMAP), so a C file that includes R's headers
+before omp.h fails to compile ("expected 'match', 'adjust_args', or
+'append_args' clause"; CRAN cartogramR). Save, undefine and restore
+`match` around the two blocks. The build's tripwire compiles that case.
+
+--- a/openmp/runtime/src/include/omp.h.var
++++ b/openmp/runtime/src/include/omp.h.var
+@@ -543,12 +543,17 @@
+     extern void omp_display_env(int verbose);
+ 
+ #   if defined(_OPENMP) && _OPENMP >= 201811
++    /* flang-pixi: a user macro named `match` (R's Rinternals.h: #define
++       match Rf_match) would expand inside these pragmas. */
++    #pragma push_macro("match")
++    #undef match
+     #pragma omp begin declare variant match(device={kind(host)})
+     static inline int omp_is_initial_device(void) { return 1; }
+     #pragma omp end declare variant
+     #pragma omp begin declare variant match(device={kind(nohost)})
+     static inline int omp_is_initial_device(void) { return 0; }
+     #pragma omp end declare variant
++    #pragma pop_macro("match")
+ #   endif
+ 
+     /* OpenMP 5.2 */

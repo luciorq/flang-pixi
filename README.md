@@ -191,6 +191,27 @@ docs/                  design, reference and status
 RESTART_PROMPT.md      current state and decisions, read first in a new session
 ```
 
+## Shared code: zig-toolchain-core
+
+flang-pixi, r-zig-pixi and libs-zig-pixi share their zig toolchain rules
+through zig-toolchain-core. Today flang-pixi vendors one piece of it:
+`scripts/canonicalize-conda.py`, the package canonicalizer from core
+v0.3.1 (commit 5e37a94; docs/10, entry 2026-12-15). The rules:
+
+- A vendored file is a byte copy of a signed core tag, checked by tree hash.
+- A new core version is taken only in the release after the current one,
+  and that release must pass the byte gate like any other.
+- A problem that traces to core is fixed in core (PR, tag, re-vendor),
+  never worked around in this repository's recipes, wrappers or scripts
+  (decision 45a, 2026-12-19).
+
+The next release that rebuilds llvm-zig takes the newest core tag at that
+time (v0.5.1 or later). The build-time `zig-shim.zig` then passes
+query-only calls (`-v`, `-###`, `-dumpmachine`, ...) a target without
+the glibc floor, through core's `query_words`, and v0.5.1 keeps those
+calls from gaining `-Wl,--strip-debug` (decision 46a; docs/10
+"Next actions" 8).
+
 ## Relationship to conda-forge
 
 These packages are deliberately **not** interchangeable with conda-forge's

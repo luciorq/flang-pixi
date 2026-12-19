@@ -75,6 +75,12 @@ the 2026-12-04 version is in git history (9a70481).
   locally), **rattler-build 0.81.0** (pixi.lock), `prefix-dev/setup-pixi`
   **v0.11.3**. `.github/workflows/test.yml` validates what is on universe
   on six runners (last green 2026-12-17, run 50106334726, the `_5` set).
+- **Fix core, not workarounds (decision 45a, 2026-12-19, all three
+  repos):** a problem traced to zig-toolchain-core is fixed in core (PR,
+  signed tag, re-vendor as a tree-hash-checked byte copy), never in our
+  wrappers, scripts or recipes. Next llvm-zig-rebuilding release takes
+  the newest core tag then (v0.5.1 or later) and `ztc.query_words` for the shim (46a; docs/10 Next
+  actions 8).
 - **One build number per package on all six subdirs** (docs/13 rule since
   2026-10-07); the wasm packages exist on linux-64 only.
   `scripts/check-build-alignment.py` checks universe against

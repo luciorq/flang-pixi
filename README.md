@@ -196,9 +196,12 @@ RESTART_PROMPT.md      current state and decisions, read first in a new session
 flang-pixi, r-zig-pixi and libs-zig-pixi share their zig toolchain rules
 through zig-toolchain-core. Today flang-pixi vendors one piece of it:
 `scripts/canonicalize-conda.py`, the package canonicalizer from core
-v0.3.1 (commit 5e37a94; docs/10, entry 2026-12-15). The rules:
+v0.3.1 (commit 5e37a94, tree hash c9b7f1db…5940; docs/10, entry
+2026-12-15). The rules:
 
-- A vendored file is a byte copy of a signed core tag, checked by tree hash.
+- A vendored file is a byte copy of a signed core tag. Its tree hash is
+  checked by hand against the tag's record when it is vendored; no CI step
+  checks it yet.
 - A new core version is taken only in the release after the current one,
   and that release must pass the byte gate like any other.
 - A problem that traces to core is fixed in core (PR, tag, re-vendor),
@@ -206,11 +209,16 @@ v0.3.1 (commit 5e37a94; docs/10, entry 2026-12-15). The rules:
   (decision 45a, 2026-12-19).
 
 The next release that rebuilds llvm-zig takes the newest core tag at that
-time (v0.5.1 or later). The build-time `zig-shim.zig` then passes
-query-only calls (`-v`, `-###`, `-dumpmachine`, ...) a target without
-the glibc floor, through core's `query_words`, and v0.5.1 keeps those
-calls from gaining `-Wl,--strip-debug` (decision 46a; docs/10
-"Next actions" 8).
+time (v0.5.1 or later). Today the build-time compiler shims classify
+arguments themselves: the unix shim that each recipe's `build.sh` writes
+out gives query-only calls (`-v`, `-###`, `-dumpmachine`, ...) the
+glibc-floored linux target and, because it treats any call without
+`-c`/`-E`/`-S` as a link, `-Wl,--strip-debug`; `zig-shim.zig`, the
+Windows shim, has its own copy of the target logic. That release
+replaces this classification with core's (`query_words` for the target,
+its query handling for the strip flag) in the unix shim, and in
+`zig-shim.zig` where it applies (decision 46a; docs/10 "Next
+actions" 8).
 
 ## Relationship to conda-forge
 

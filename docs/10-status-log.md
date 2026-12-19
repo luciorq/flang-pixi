@@ -120,20 +120,26 @@ switches to this release.
 7. **osx-64 llvm-zig is near the 6-hour job limit:** 3h20m on earlier
    runs, 4h57m on run 50186966776 attempt 2 (attempt 1 was cancelled at
    the limit). Decide before the next run that rebuilds llvm-zig.
-8. **Core v0.5.0 at the next llvm-zig-rebuilding release (decisions 45a,
-   46a, 2026-12-19):** problems traced to zig-toolchain-core are fixed in
-   core (PR, signed tag, re-vendor as a tree-hash-checked byte copy), not
-   by workarounds in our recipes or scripts. The build-time
-   `zig-shim.zig` (same file in all four recipes) prepends the floored
-   `-target <arch>-linux-gnu.2.17` to query-only calls too (`-dumpversion`,
-   `-dumpmachine`, `-v`, `-###`, `-print-*`), which clang rejects after
-   answering; no build has hit it. Fix: re-vendor the newest core tag at
-   that time (v0.5.1 or later: v0.5.1 adds the ZT-176 fix, no
-   `-Wl,--strip-debug` on queries; v0.5.0 was fc314ad, tree
+8. **Core v0.5.1 or later at the next llvm-zig-rebuilding release
+   (decisions 45a, 46a, 2026-12-19):** problems traced to zig-toolchain-core
+   are fixed in core (PR, signed tag, re-vendor as a tree-hash-checked byte
+   copy), not by workarounds in our recipes or scripts. The unix shim that
+   each recipe's `build.sh` writes out (heredoc; `zig-shim.zig` is the
+   Windows shim only, corrected 2026-12-19 after a review) prepends the
+   floored `-target <arch>-linux-gnu.2.17` to query-only calls too
+   (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`), which clang
+   rejects after answering, and on linux adds `-Wl,--strip-debug` to them
+   (its `link=x` default treats every call without -c/-E/-S as a link;
+   llvm-zig build.sh:85). No build has hit either. Fix: re-vendor the
+   newest core tag at that time (v0.5.1 or later: v0.5.1 adds the ZT-176
+   fix, no `-Wl,--strip-debug` on queries; v0.5.0 was fc314ad, tree
    ded01b15a334a167177a025f46a5968182f56915635dcc32cd23f753f8747fec),
-   verifying the tree hash against the tag's README record; have the shim use `ztc.query_words.target()` (rule group M-21), check
-   `scripts/canonicalize-conda.py` is a byte copy of its tag, byte gate as
-   usual.
+   verifying the tree hash against the tag's README record by hand (no CI
+   step checks it yet); have the unix shim, and `zig-shim.zig` where the
+   same logic applies, take the target and the query/link classification
+   from core (`ztc.query_words.target()`, rule group M-21; the strip flag
+   only on real links); check `scripts/canonicalize-conda.py` is a byte
+   copy of its tag (v0.3.1, tree c9b7f1db…5940); byte gate as usual.
 
 ## 2026-12-18 — release PUBLISHED: flang-rt-zig 6 / llvm-openmp 6 (commit 3b62029, CI run 50186966776; decision 43a)
 

@@ -79,7 +79,9 @@ the 2026-12-04 version is in git history (9a70481).
   repos):** a problem traced to zig-toolchain-core is fixed in core (PR,
   signed tag, re-vendor as a tree-hash-checked byte copy), never in our
   wrappers, scripts or recipes. Next llvm-zig-rebuilding release takes
-  the newest core tag then (v0.5.1 or later) and `ztc.query_words` for the shim (46a; docs/10 Next
+  the newest core tag then (v0.5.1 or later); the unix shims written by each
+  `build.sh` (and the Windows `zig-shim.zig`) take their target and
+  query/link classification from core (`ztc.query_words`) (46a; docs/10 Next
   actions 8).
 - **One build number per package on all six subdirs** (docs/13 rule since
   2026-10-07); the wasm packages exist on linux-64 only.

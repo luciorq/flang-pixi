@@ -151,7 +151,7 @@ switches to this release.
    only on real links); check `scripts/canonicalize-conda.py` is a byte
    copy of its tag (v0.3.1, tree c9b7f1db…5940); byte gate as usual.
 
-## 2026-12-20 — next release prepared: macOS runtime without static destructors (flang-rt-zig 8 / llvm-openmp 8; branch feat/flang-rt-no-static-dtors)
+## 2026-12-20 — release PUBLISHED: flang-rt-zig 8 / llvm-openmp 8, macOS runtime without static destructors (commit 0b4b9c8, CI run 50710698161; published 2026-12-21)
 
 **Finding (just-works, r-zig build 19 osx-arm64 first tier, 865/902 ok):**
 CRAN tweedie (Fortran 90, flang-rt-zig 7 static in tweedie.so) installs,
@@ -264,8 +264,15 @@ flang-rt build has the same static initializer.
     cartogramR and mixed-case results therefore apply to the CI bytes.
   - Artifacts on gamma: `omp8-release/ci-50710698161/` (ci.sha256,
     publish-set.txt + .sha256: the 12 `_8` files).
-- Pending: prefix.dev publish (the user's word), together with r-zig
-  build 20 (pins ==8).
+- **Published 2026-12-21 (user: decision 3b, "publish everything now").**
+  The 12 files of the publish set (CI run 50710698161, no rebuild)
+  uploaded to prefix.dev universe with `rattler-build upload prefix
+  --skip-existing`; each answers HEAD 303 and downloads back identical to
+  publish-set.sha256 (`omp8-release/ci-50710698161/prefix-verify.txt`).
+  flang-rt-zig 7 / llvm-openmp 7 join retain: r-zig build 19 pins the
+  `_7` pair and publishes next, so prune-universe.py must keep them. Published before r-zig build 20 instead
+  of with it: Linux and Windows payloads equal 7, the macOS change only
+  removes the dlclose/exit crash.
 
 ## 2026-12-19 — release PUBLISHED: flang-rt-zig 7 / llvm-openmp 7 (commit b382554, CI run 50554064240; decision 48a, published 2026-12-20)
 

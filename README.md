@@ -119,8 +119,8 @@ Four recipes, built in order, handed between stages through a local conda
 channel at `./channel`. llvm-zig is a build-time input only and is never
 published. The consumer set is lld-zig, flang-zig, flang-rt-zig,
 llvm-openmp and the two wasm compilers. Every package goes through
-`scripts/canonicalize-conda.py`, and Linux builds run with ASLR off
-(`setarch -R`), so the same commit gives the same bytes.
+core's `canonicalize-conda.py` (vendored), and Linux builds run with
+ASLR off (`setarch -R`), so the same commit gives the same bytes.
 
 **Why we build LLVM ourselves instead of using conda-forge's `llvmdev`:**
 `zig c++` statically links its own bundled libc++ and strips any `-stdlib=` flag,
@@ -194,27 +194,27 @@ RESTART_PROMPT.md      current state and decisions, read first in a new session
 ## Shared code: zig-toolchain-core
 
 flang-pixi, r-zig-pixi and libs-zig-pixi share their zig toolchain rules
-through zig-toolchain-core. Today flang-pixi vendors one piece of it:
-`scripts/canonicalize-conda.py`, the package canonicalizer from core
-v0.3.1 (commit 5e37a94, tree hash c9b7f1db…5940; docs/10, entry
-2026-12-15). The rules:
+through zig-toolchain-core. flang-pixi vendors core v0.6.0's whole tree
+under `vendor/zig-toolchain-core/` (tag and tree hash in
+`vendor/zig-toolchain-core.txt`; docs/10, entry 2026-12-21). The build
+uses its package canonicalizer (`tools/canonicalize-conda/`) and its
+Mach-O relocatability check (`tools/check-macho-relocatable/`). The rules:
 
-- A vendored file is a byte copy of a signed core tag. Its tree hash is
-  checked by hand against the tag's record when it is vendored; no CI step
-  checks it yet.
+- The vendored tree is a byte copy of a signed core tag. CI's `vendor`
+  job (`scripts/check-vendor.sh`) recomputes its tree hash with the tag's
+  `tools/tree-hash.zig` and fails on any difference from the record.
 - A new core version is taken only in the release after the current one,
   and that release must pass the byte gate like any other.
 - A problem that traces to core is fixed in core (PR, tag, re-vendor),
   never worked around in this repository's recipes, wrappers or scripts
   (decision 45a, 2026-12-19).
 
-The next release that rebuilds llvm-zig takes the newest core tag at that
-time (v0.5.1 or later). Today the build-time compiler shims classify
-arguments themselves: the unix shim that each recipe's `build.sh` writes
+Core v0.6.0 is vendored (2026-12-21), but the compiler shims do not use
+it yet. Today the build-time compiler shims classify arguments themselves: the unix shim that each recipe's `build.sh` writes
 out gives query-only calls (`-v`, `-###`, `-dumpmachine`, ...) the
 glibc-floored linux target and, because it treats any call without
 `-c`/`-E`/`-S` as a link, `-Wl,--strip-debug`; `zig-shim.zig`, the
-Windows shim, has its own copy of the target logic. That release
+Windows shim, has its own copy of the target logic. The shim change
 replaces this classification with core's (`query_words` for the target,
 its query handling for the strip flag) in the unix shim, and in
 `zig-shim.zig` where it applies (decision 46a; docs/10 "Next

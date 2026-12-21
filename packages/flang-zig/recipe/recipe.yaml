@@ -151,17 +151,19 @@ build:
   # 2: the upstream-zig switch (zig 0.17.1 from ziglang.org, docs/19 §6a;
   #    `next_release` in scripts/build-alignment.json). Local dev builds
   #    carry this number before the release.
-  # 3 (next release, not yet released): reproducible builds (docs/10
+  # 3: reproducible builds (docs/10
   #    2026-12-07): user objects keep the source path as given (0001
   #    patch); the build itself maps its directories (-ffile-prefix-map in
   #    the zig shims) and drops the VC revision. Pins lld-zig 2.
-  # 4 (next release, not yet released): no lld-zig run dep on macOS
+  #    Published 2026-12-13.
+  # 4: no lld-zig run dep on macOS
   #    (decision 21a, 2026-12-15); canonicalize-conda from core v0.3.1
-  #    sorts the depends lists. Still pins lld-zig 2 elsewhere.
-  # 5 (next release, not yet released): built against llvm-zig 3, whose LLVM
+  #    sorts the depends lists. Still pins lld-zig 2 elsewhere. Published
+  #    2026-12-16, pruned 2026-12-17 (decision 40a).
+  # 5: built against llvm-zig 3, whose LLVM
   #    also has the WebAssembly backend (decision 28b, 2026-12-15); pins
   #    lld-zig 3. The flang-zig-wasm compilers come from wasm.yaml beside
-  #    this recipe.
+  #    this recipe. Published 2026-12-17.
   number: 5
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's

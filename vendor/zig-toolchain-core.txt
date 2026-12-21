@@ -1,0 +1,15 @@
+# The zig-toolchain-core release checked in under zig-toolchain-core/
+# (https://github.com/luciorq/zig-toolchain-core; core README "Vendoring",
+# decision S-2; flang-pixi decisions 45a, 46a). A byte copy of the signed
+# tag's whole tree, .gitattributes included. CI (build.yml job `vendor`,
+# scripts/check-vendor.sh) runs `zig run zig-toolchain-core/tools/tree-hash.zig
+# -- zig-toolchain-core` and compares the result with `tree`. To update:
+# replace the directory with the new tag's whole tree (`git archive <tag>`),
+# check the tag's signature, set both lines.
+# v0.6.0: tag object 30ec9f4, commit 502383693c1e11bc6581a2304bd8d92a0a8b6570,
+# signed (RSA A375CE22D758D37CC0DC737A80A70F406F6C607A). Tree hash computed
+# on gamma 2026-12-21 with the tag's tools/tree-hash.zig (zig 0.17.1; the same
+# method gives v0.5.0's recorded ded01b15...7fec) and equal to libs-zig-pixi's
+# record for the same commit.
+tag v0.6.0
+tree 4e8141e8964a548b4754d753fd2e9a8cb1fe2d4b64f9c64d1be8554d9bb493e3

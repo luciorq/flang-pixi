@@ -77,7 +77,7 @@ pixi exec --spec "python>=3.14" --spec pyyaml python "$root/scripts/check-stdlib
 # osx packages are not relinked (recipes: binary_relocation false on osx,
 # docs/10 2026-12-08), so nothing rewrites an absolute load path: check.
 # shellcheck disable=SC2086
-python "$root/scripts/check-macho-relocatable.py" $built
+python "$root/vendor/zig-toolchain-core/tools/check-macho-relocatable/check-macho-relocatable.py" $built
 # Reproducible packages (docs/10 2026-12-07): rewrite the per-build
 # provenance (timestamps, local paths) to fixed values BEFORE the package
 # enters the channel, so later stages record canonical dependency hashes.
@@ -87,7 +87,7 @@ python "$root/scripts/check-macho-relocatable.py" $built
 # `source_date_epoch` in scripts/build-alignment.json. Python from the locked
 # env (pixi run), so the zstd library version is pinned.
 # shellcheck disable=SC2086
-python "$root/scripts/canonicalize-conda.py" --epoch "$epoch" \
+python "$root/vendor/zig-toolchain-core/tools/canonicalize-conda/canonicalize-conda.py" --epoch "$epoch" \
   --map "$out=/rb-out" --map "$root/channel=/rb-out" $built
 # rattler-build also solves from its output dir as a channel: its index still
 # holds the pre-canonical hashes, so re-index it (a stale entry failed the

@@ -48,12 +48,12 @@ set "BUILT_OMP="
 if "%PKG%"=="flang-rt-zig" for /f "delims=" %%F in ('dir /b /o-d "%RB_OUT%\%TARGET%\llvm-openmp-2*.conda"') do if not defined BUILT_OMP set "BUILT_OMP="%RB_OUT%\%TARGET%\%%F""
 pixi exec --spec "python>=3.14" --spec pyyaml python "%ROOT%\scripts\check-stdlib-floor.py" "%ROOT%\packages\%PKG%\recipe\variants.yaml" "!BUILT!" !BUILT_OMP!
 if errorlevel 1 exit /b 1
-python "%ROOT%\scripts\check-macho-relocatable.py" "!BUILT!" !BUILT_OMP!
+python "%ROOT%\vendor\zig-toolchain-core\tools\check-macho-relocatable\check-macho-relocatable.py" "!BUILT!" !BUILT_OMP!
 if errorlevel 1 exit /b 1
 REM Reproducible packages (rb-stage.sh has the reason, docs/10 2026-12-07):
 REM fixed timestamps and paths before the package enters the channel.
 if "!EPOCH!"=="" ( echo rb-stage: no epoch ^(SOURCE_DATE_EPOCH or source_date_epoch in build-alignment.json^) & exit /b 1 )
-python "%ROOT%\scripts\canonicalize-conda.py" --epoch !EPOCH! --map "%RB_OUT%=/rb-out" --map "%ROOT%\channel=/rb-out" "!BUILT!" !BUILT_OMP!
+python "%ROOT%\vendor\zig-toolchain-core\tools\canonicalize-conda\canonicalize-conda.py" --epoch !EPOCH! --map "%RB_OUT%=/rb-out" --map "%ROOT%\channel=/rb-out" "!BUILT!" !BUILT_OMP!
 if errorlevel 1 exit /b 1
 REM re-index the output dir too: rattler-build solves from it (rb-stage.sh)
 pixi exec rattler-index fs "%RB_OUT%" --force

@@ -17,11 +17,11 @@ miscompile that returns silently wrong LAPACK results. Since 2026-10-03 it
 uses this project's flang on every platform it builds — see
 [`docs/11-r-zig-integration.md`](docs/11-r-zig-integration.md).
 
-> **Status (2026-12-18): LLVM 23.1.5 on all six subdirs** (linux-64,
+> **Status (2026-12-21): LLVM 23.1.5 on all six subdirs** (linux-64,
 > linux-aarch64, osx-64, osx-arm64, win-64, win-arm64). On prefix.dev
 > [`universe`](https://prefix.dev/channels/universe): `lld-zig` build 3,
-> `flang-zig` build 5, `flang-rt-zig` build 6 and `llvm-openmp` build 6
-> (`zig_*` build strings; build 6 published 2026-12-18), plus the WebAssembly compilers
+> `flang-zig` build 5, `flang-rt-zig` build 8 and `llvm-openmp` build 8
+> (`zig_*` build strings; build 8 published 2026-12-21), plus the WebAssembly compilers
 > `flang-zig-wasm32` / `flang-zig-wasm64` build 0 on linux-64 (published
 > 2026-12-17). Older builds that published consumers pin stay on the
 > channel (`retain` in `scripts/build-alignment.json`).
@@ -33,11 +33,17 @@ uses this project's flang on every platform it builds — see
 >   libc++. Build-time tripwires reject shared C++ runtimes, glibc above
 >   2.17, and macOS floors above 11.0.
 > - **Tested:** `test.yml` checks what is on universe on six native GitHub
->   runners (last green 2026-12-17 on the build-5 set).
+>   runners (last green 2026-12-21 on the build-8 set, run 50899312172).
 >
 > **libomp coexists:** since build 6 the channel's libomp shares a
 > process with another OpenMP runtime (MKL's, conda-forge's) instead of
 > aborting with "OMP Error #15"; `KMP_DUPLICATE_LIB_OK` is not needed.
+>
+> **R packages:** since build 7 `omp.h` compiles after R's `Rinternals.h`
+> (which defines `match` as a macro). Since build 8 a Fortran R package
+> on macOS can be unloaded (`dyn.unload`) without crashing R at exit:
+> the macOS runtime has no C++ static destructors, which zig's Mach-O
+> linker would leave registered after `dlclose` (docs/12 §8).
 >
 > [`docs/10-status-log.md`](docs/10-status-log.md) is the authoritative
 > record; [`RESTART_PROMPT.md`](RESTART_PROMPT.md) is the map.
@@ -57,7 +63,7 @@ pixi add flang-zig flang-rt-zig    # lld-zig and llvm-openmp come as dependencie
 Every conda-forge package in that environment that depends on
 `llvm-openmp` then shares the channel's libomp. To pin a release, pin the
 build string, for example `flang-zig ==23.1.5 zig_*_5` and
-`flang-rt-zig ==23.1.5 zig_*_6`; flang-zig pins its lld-zig by build
+`flang-rt-zig ==23.1.5 zig_*_8`; flang-zig pins its lld-zig by build
 string itself. On macOS flang-zig links with Apple's `ld` and does not
 depend on lld-zig. docs/14 lists the published files.
 

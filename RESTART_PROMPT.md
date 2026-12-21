@@ -7,6 +7,17 @@ the 2026-12-04 version is in git history (9a70481).
 
 ## Where things stand
 
+- **2026-12-21: flang-rt-zig `_8` / llvm-openmp `_8` published** on six
+  subdirs (CI run 50710698161, commit 0b4b9c8, decision 3b): the macOS
+  runtime is built with `-fno-c++-static-destructors`, because zig
+  0.17.1's Mach-O linker puts `___dso_handle` in `__DATA` and a dlclosed
+  R package then crashes R at exit (CRAN tweedie; docs/12 §8). Payload
+  differs from `_7` only in the macOS `libflang_rt.runtime.a`.
+  Byte-gated against omega. docs/10 2026-12-20.
+- **2026-12-20: flang-rt-zig `_7` / llvm-openmp `_7` published** (CI run
+  50554064240, commit b382554, decision 1a): `omp.h` compiles after R's
+  `#define match Rf_match` (patch 0003). r-zig build 19 pins `_7`, so it
+  is retained.
 - **2026-12-18: flang-rt-zig `_6` / llvm-openmp `_6` published** on six
   subdirs (CI run 50186966776, commit 3b62029, decision 43a): libomp
   shares a process with another OpenMP runtime (patch 0002, macOS

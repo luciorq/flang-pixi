@@ -240,7 +240,32 @@ flang-rt build has the same static initializer.
   x86_64-macos): runtime 7 (4 `___cxa_atexit` refs) rc 139 with and
   without a Fortran call; runtime 8 (0 refs) rc 0 both. Same result as
   osx-arm64. Local files only, not on delta's mirror.
-- Pending: CI for all six subdirs after the push.
+- **Gated 2026-12-21 (user: decision 2a, commit 0b4b9c8):**
+  - omega chain of `git archive 0b4b9c8` (sha256 3a2e7aec…,
+    ~/rz/flang-dtors8; llvm-zig 3 / lld-zig 3 / flang-zig 5 seeded from
+    CI-identical files, only flang-rt-zig built): CF-RESULT=0, runtime,
+    libomp and omp.h tripwires OK. flang-rt-zig 8 6b67bca5…, llvm-openmp
+    8 9788162b….
+  - CI `build.yml` run 50710698161 (six targets, publish off): all jobs
+    green, publish job skipped. linux-64 flang-rt-zig 8 / llvm-openmp 8
+    byte-identical to omega. The 20 unchanged files (lld-zig 3,
+    flang-zig 5, llvm-zig 3, the wasm pair) are identical to CI run
+    50554064240's (= the published files). Tripwires: runtime OK on six
+    (the new no-`__cxa_atexit` line on osx-64 and osx-arm64), libomp OK
+    on six, omp.h OK on six.
+  - Payload 7 vs 8 (CI, all six subdirs): llvm-openmp identical
+    everywhere; flang-rt-zig identical on linux-64, linux-aarch64,
+    win-64, win-arm64; on osx-64 and osx-arm64 only
+    `lib/libflang_rt.runtime.a` and its `lib/clang/23/lib/darwin/` copy
+    differ, the intended change.
+  - CI's macOS payloads equal the locally tested ones (omicron
+    osx-arm64, iota osx-64); only `info/recipe/recipe.yaml` differs
+    (recipe comments edited after snapshot af24034). r-zig's tweedie,
+    cartogramR and mixed-case results therefore apply to the CI bytes.
+  - Artifacts on gamma: `omp8-release/ci-50710698161/` (ci.sha256,
+    publish-set.txt + .sha256: the 12 `_8` files).
+- Pending: prefix.dev publish (the user's word), together with r-zig
+  build 20 (pins ==8).
 
 ## 2026-12-19 — release PUBLISHED: flang-rt-zig 7 / llvm-openmp 7 (commit b382554, CI run 50554064240; decision 48a, published 2026-12-20)
 

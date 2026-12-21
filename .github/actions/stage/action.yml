@@ -12,6 +12,8 @@ inputs:
   restore:        { required: false, default: "true" }
   test:           { required: false, default: "native" }   # native | skip
   extra_env:      { required: false, default: "" }          # KEY=VALUE
+  # llvm-zig only (decision 4a, docs/08 "llvm-zig cache"): none | use | rebuild
+  cache:          { required: false, default: "none" }
 
 runs:
   using: composite
@@ -40,6 +42,10 @@ runs:
         # the pixi that wrote pixi.lock (bump both together)
         pixi-version: v0.87.0
         cache: true          # the workspace env: rattler-build + python
+        # only main writes pixi caches; branches read main's. Each ref wrote
+        # its own ~2.8 GB set, which pushed the repo past the 10 GB cap and
+        # would evict the llvm-zig cache (decision 4a, docs/08)
+        cache-write: ${{ github.ref == 'refs/heads/main' }}
 
     - uses: actions/download-artifact@v8.0.2
       if: inputs.restore == 'true'
@@ -53,7 +59,64 @@ runs:
         name: ${{ inputs.extra_artifact }}
         path: ${{ env.OUT }}
 
+    # llvm-zig cache (decision 4a, docs/08 "llvm-zig cache"). The key is a
+    # hash of every input that can change llvm-zig's bytes: its recipe
+    # directory, pixi.toml/pixi.lock (rattler-build, python), this action
+    # (the build command), the vendored canonicalizer, the release epoch,
+    # the target and build platform, and for a cross build the native
+    # llvm-zig it takes its tools from. Runner images are not in the key:
+    # the builds are reproducible across hosts (the omega byte gate).
+    - name: llvm-zig cache key
+      id: ckey
+      if: inputs.cache != 'none'
+      shell: bash
+      run: |
+        set -euo pipefail
+        [ "${{ inputs.package }}" = llvm-zig ] || { echo "::error::cache is for llvm-zig only"; exit 1; }
+        case "${{ inputs.cache }}" in use|rebuild) ;; *) echo "::error::cache must be none, use or rebuild"; exit 1;; esac
+        epoch="${SOURCE_DATE_EPOCH:-$(pixi run python -c 'import json; print(json.load(open("scripts/build-alignment.json"))["source_date_epoch"])')}"
+        [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "::error::no epoch"; exit 1; }
+        list="$RUNNER_TEMP/llvm-cache-inputs.txt"
+        {
+          find packages/llvm-zig/recipe vendor/zig-toolchain-core/tools/canonicalize-conda -type f
+          printf '%s\n' pixi.toml pixi.lock .github/actions/stage/action.yml
+        } | LC_ALL=C sort | while IFS= read -r f; do
+          printf '%s  %s\n' "$(sha256sum < "$f" | cut -c1-64)" "$f"
+        done > "$list"
+        # the native llvm-zig of a cross build (extra_artifact)
+        { [ ! -d "$OUT" ] || find "$OUT" -name 'llvm-zig-*.conda'; } | LC_ALL=C sort | while IFS= read -r f; do
+          printf '%s  native/%s\n' "$(sha256sum < "$f" | cut -c1-64)" "$(basename "$f")"
+        done >> "$list"
+        printf 'epoch %s\ntarget %s\nbuild_platform %s\n' "$epoch" "${{ inputs.target }}" "${{ inputs.build_platform }}" >> "$list"
+        h=$(sha256sum < "$list" | cut -c1-24)
+        key="llvm-zig-${{ inputs.target }}-${{ inputs.build_platform || 'native' }}-$epoch-$h"
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+        echo "llvm-zig cache key $key"; cat "$list"
+
+    - uses: actions/cache/restore@v6.1.0
+      id: crestore
+      if: inputs.cache != 'none'
+      with:
+        path: llvm-cache
+        key: ${{ steps.ckey.outputs.key }}
+
+    # use + hit: the stored package, checked against its stored sha256,
+    # replaces the build. The tripwire and canonicalize steps below still
+    # run on it; canonicalize must leave it byte-identical.
+    - name: llvm-zig from the cache
+      id: chit
+      if: inputs.cache == 'use' && steps.crestore.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        [ "$(cat llvm-cache/KEY)" = "${{ steps.ckey.outputs.key }}" ] || { echo "::error::llvm-cache/KEY differs from the key"; exit 1; }
+        (cd llvm-cache && sha256sum -c SHA256SUMS) || { echo "::error::cached llvm-zig fails its sha256; delete the entry (gh cache delete ${{ steps.ckey.outputs.key }}) and run again"; exit 1; }
+        mkdir -p "$OUT/${{ inputs.target }}"
+        cp llvm-cache/llvm-zig-*.conda "$OUT/${{ inputs.target }}/"
+        echo "prebuilt=true" >> "$GITHUB_OUTPUT"
+
     - name: rattler-build ${{ inputs.package }} → ${{ inputs.target }}
+      if: steps.chit.outputs.prebuilt != 'true'
       shell: bash
       run: |
         set -euo pipefail
@@ -128,6 +191,38 @@ runs:
         # shellcheck disable=SC2086
         pixi run python vendor/zig-toolchain-core/tools/canonicalize-conda/canonicalize-conda.py --epoch "$epoch" --map "$dir=/rb-out" $built
         pixi exec rattler-index fs "$OUT" --force
+
+    # Record the result. A cached package must come out of canonicalize
+    # unchanged. A rebuild over an existing entry compares the two: a
+    # difference means llvm-zig did not reproduce on this runner.
+    - name: llvm-zig cache result
+      if: inputs.cache != 'none'
+      shell: bash
+      run: |
+        set -euo pipefail
+        f=$(ls -t "$OUT/${{ inputs.target }}"/llvm-zig-[0-9]*.conda | head -1)
+        sha=$(sha256sum < "$f" | cut -c1-64); b=$(basename "$f")
+        stored=""; [ -f llvm-cache/SHA256SUMS ] && stored=$(awk -v b="$b" '$2==b {print $1}' llvm-cache/SHA256SUMS)
+        if [ "${{ steps.chit.outputs.prebuilt }}" = true ]; then
+          [ "$sha" = "$stored" ] || { echo "::error::canonicalize changed the cached $b"; exit 1; }
+          result="hit"
+        elif [ "${{ steps.crestore.outputs.cache-hit }}" = true ]; then
+          if [ "$sha" = "$stored" ]; then result="rebuild, MATCHES the cache"
+          else result="rebuild, DIFFERS from the cache ($stored)"; echo "::warning::rebuilt $b differs from the cached one: llvm-zig did not reproduce; the entry stays until deleted (gh cache delete ${{ steps.ckey.outputs.key }})"; fi
+        else
+          result="miss, built and saved"
+          rm -rf llvm-cache && mkdir llvm-cache
+          cp "$f" llvm-cache/
+          (cd llvm-cache && sha256sum "$b" > SHA256SUMS)
+          echo "${{ steps.ckey.outputs.key }}" > llvm-cache/KEY
+        fi
+        echo "llvm-zig ${{ inputs.target }}: $result; $b sha256 $sha; key ${{ steps.ckey.outputs.key }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/cache/save@v6.1.0
+      if: inputs.cache != 'none' && steps.crestore.outputs.cache-hit != 'true'
+      with:
+        path: llvm-cache
+        key: ${{ steps.ckey.outputs.key }}
 
     - name: drop work trees before upload
       if: always()

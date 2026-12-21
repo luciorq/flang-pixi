@@ -31,6 +31,11 @@ the 2026-12-04 version is in git history (9a70481).
   can depend on addresses; decision 30a) and no `.pyc` in any package
   (decision 33a). Local builds use `git archive <commit>`, never a tar of
   the working tree.
+- **CI reuses llvm-zig (decision 4a, 2026-12-21):** the stage action keeps
+  the canonical llvm-zig `.conda` in the actions cache, keyed on its
+  recipe, pixi.lock, the action, the canonicalizer and the epoch;
+  dispatch input `rebuild_llvm` builds anyway and compares. The byte gate
+  is unchanged (omega builds llvm-zig itself). docs/08 "llvm-zig cache".
 - **The WebAssembly compilers (decisions 28b, 29a):** `packages/flang-zig/recipe/wasm.yaml`
   builds `bin/wasm32-unknown-emscripten-flang` /
   `bin/wasm64-unknown-emscripten-flang` (driver takes the target from its

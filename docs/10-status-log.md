@@ -26,7 +26,8 @@ published (CI run 50710698161, commit 0b4b9c8): the macOS runtime has no
 C++ static destructors (dlclose crash with zig's Mach-O linker, docs/12
 §8). `_7` (2026-12-20, omp.h `match` guard) is retained for r-zig build
 19. `test.yml` green on six runners. zig-toolchain-core v0.6.0 is
-vendored on branch chore/core-v0.6.0.
+vendored on branch chore/core-v0.6.0; CI caches llvm-zig on branch
+feat/llvm-cache (decision 4a, docs/08 "llvm-zig cache").
 
 **2026-12-18:** flang-rt-zig `_6` / llvm-openmp `_6` on six subdirs are
 published (CI run 50186966776, commit 3b62029, entry 2026-12-18): libomp
@@ -129,28 +130,75 @@ switches to this release.
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
    by decision (user 2026-12-21: no upstream report, docs/12 §8 included).
 7. **osx-64 llvm-zig is near the 6-hour job limit** (macos-26-intel,
-   attempt 1 of each run): 3h19m (48489469134), cancelled at 6h
-   (48815756463), 5h17m (48957478115), 3h15m (49560880108), 4h00m
-   (49698571703), 3h22m (49848253776), cancelled at 6h (50186966776; its
-   attempt 2 took 4h57m). The spread is the runners', not the recipe's
-   (llvm-zig is byte-identical across these runs). Proposal for the user:
-   reuse llvm-zig between runs (actions/cache or an artifact keyed on the
-   llvm-zig recipe, pixi.lock and source_date_epoch), since a release
-   that does not change llvm-zig rebuilds the same bytes; the byte gate
-   still covers it through omega. User 2026-12-21: reuse llvm-zig;
-   design options in the 2026-12-21 entry, choice pending.
-8. **Shims on core (decisions 45a, 46a; user 2026-12-21: "re-vendor it
-   now").** Core v0.6.0 is vendored (`vendor/zig-toolchain-core/`,
-   tree-hash-checked in CI; entry 2026-12-21). Still to do: the unix
-   shim that each recipe's `build.sh` writes out (heredoc), and
-   `zig-shim.zig` (Windows) where the same logic applies, take the target
-   of a query and the query/link classification from core
-   (`ztc.query_words.target()`, `query_words.isQuery`; rule group M-21,
-   ZT-176), so query-only calls (`-dumpversion`, `-dumpmachine`, `-v`,
-   `-###`, `-print-*`) get neither the glibc-floored target nor
-   `-Wl,--strip-debug` (llvm-zig build.sh:85, `link=x`). No build has hit
-   either. Design options in the 2026-12-21 entry, choice pending; byte
-   gate as usual.
+   3h15m-5h17m, cancelled at 6h twice; runner spread, llvm-zig is
+   byte-identical across the runs). Decision 4a (2026-12-21): llvm-zig is
+   cached in CI, keyed on its inputs (branch `feat/llvm-cache`, docs/08
+   "llvm-zig cache"; entry 2026-12-21 (later)). To do after the merge:
+   one dispatch on `main` (all six targets) fills the cache (a miss
+   everywhere), a second shows hits; one `rebuild_llvm` run later checks
+   that a rebuild still matches.
+8. **Shims on core (decisions 45a, 46a).** Core v0.6.0 is vendored
+   (entry 2026-12-21). The shims do not call it yet: query-only calls
+   (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`) would still
+   get the glibc-floored target and `-Wl,--strip-debug` (rule group M-21,
+   ZT-176; no build has hit either). User 2026-12-21: leaning to one Zig
+   shim on every platform (design A), but wait; maybe a single toolchain
+   package as libs-zig-pixi's `zig-toolchain`. Options in the entry
+   2026-12-21 (later), choice pending.
+
+## 2026-12-21 (later) — llvm-zig cached in CI (decision 4a, branch feat/llvm-cache); shims on core waiting
+
+**Decision 4a (user 2026-12-21):** reuse llvm-zig between CI runs through
+the actions cache. Branch `feat/llvm-cache` (from `chore/core-v0.6.0`,
+which it needs for the vendored canonicalizer path):
+- `.github/actions/stage/action.yml`: input `cache` (none | use |
+  rebuild, llvm-zig only); steps key, restore, use-from-cache, result,
+  save. Key and behaviour in docs/08 "llvm-zig cache".
+- `build.yml`: dispatch input `rebuild_llvm`; the `llvm` jobs and the
+  win-arm64 cross llvm-zig step pass `cache`.
+- setup-pixi `cache-write` only on `main` (stage action, census): the
+  repository cache held 12.3 GB on 2026-12-21 (65 entries, a ~2.8 GB pixi
+  set per ref), over the 10 GB cap, and LRU eviction would take llvm-zig.
+
+Evidence before any CI run:
+- llvm-zig reproduces across runs: linux-64 `zig_203c1ce_3` is
+  51e96184... in CI 49848253776 (2026-12-17 release gate) and in CI
+  50710698161 (build 8, 2026-12-21).
+- The vendored canonicalizer leaves that 720 MB file byte-identical, so a
+  cached package passes the canonicalize step unchanged (which the result
+  step checks).
+- The key, use-from-cache and result steps were run locally from the
+  action file (gamma, a stand-in package): miss saves the package, its
+  sha256 and the key; hit restores it; rebuild with equal bytes reports
+  MATCHES; rebuild with other bytes warns DIFFERS and keeps the entry; a
+  corrupted entry fails with the `gh cache delete` remedy. The key was the
+  same in all five runs.
+- actionlint: no new findings (the four it reports were there before:
+  three runner labels it does not know, one shellcheck note in publish).
+- Not yet run on GitHub: the restore and save actions themselves
+  (actions/cache v6.1.0) and Windows bash. Next actions 7 has the check.
+
+**Shims on core (Next actions 8): waiting (user 2026-12-21).** The user
+asked whether design A puts a compiled shim into the packages. It does
+not, and neither does today's Windows shim: `build.bat` compiles
+`zig-shim.zig` into `%SRC_DIR%` and `build.sh` writes the bash shims into
+`$SRC_DIR/zig-shims`; only recipe files travel, as source, in
+`info/recipe` (checked: the published win-64 `flang-zig _5` holds
+`info/recipe/zig-shim.zig` and no shim executable). Under A, `build.sh`
+would compile it the same way. Options recorded for the decision:
+- A at the next zig bump: one Zig shim compiled at build time on every
+  platform, nothing shipped.
+- A toolchain package in this repo (the shim plus the CMake toolchain
+  bits) on all six subdirs, built before llvm-zig: tested once and
+  versioned, but a new package to gate and publish per subdir, a stage 0
+  in CI, and a shim change still rebuilds all four packages.
+- libs-zig-pixi's `zig-toolchain` for both projects: today a linux-64,
+  cross-only toolchain for static libraries (its own rules: `-g0`, the
+  setjmp shim, strip, `/zig-libs` prefixes). Flang builds natively on five
+  runners and needs its own rules (`-mcpu=baseline`, the ld64 dylib
+  redirect, prefix maps), so libs would build it on all six subdirs and
+  carry flang's rules, and each project's releases would wait on the
+  other's. Core already shares the rules as source.
 
 ## 2026-12-21 — zig-toolchain-core v0.6.0 vendored, recipe comments, clean-up, `test.yml` on 7/8 (branch chore/core-v0.6.0)
 
@@ -202,7 +250,7 @@ omega chain script uses them). gamma `flang-pixi-repro/`: 24 GB to 900 KB
 Ubuntu arm64 image and zig tarballs removed; checksum lists, publish
 sets, verify logs and repro sources kept).
 
-**Design: reuse llvm-zig in CI (Next actions 7).** llvm-zig is the same
+**Design: reuse llvm-zig in CI (Next actions 7; user chose A, decision 4a, entry 2026-12-21 (later)).** llvm-zig is the same
 bytes in every run that does not change its inputs (checked on every
 release since 2026-12-13), and osx-64 spends 3-5 h, twice over the 6 h
 limit, rebuilding it.

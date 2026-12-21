@@ -120,9 +120,16 @@ switches to this release.
    step name ("against conda-forge libomp"), `stage-release.sh` reads the
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
    by decision.
-7. **osx-64 llvm-zig is near the 6-hour job limit:** 3h20m on earlier
-   runs, 4h57m on run 50186966776 attempt 2 (attempt 1 was cancelled at
-   the limit). Decide before the next run that rebuilds llvm-zig.
+7. **osx-64 llvm-zig is near the 6-hour job limit** (macos-26-intel,
+   attempt 1 of each run): 3h19m (48489469134), cancelled at 6h
+   (48815756463), 5h17m (48957478115), 3h15m (49560880108), 4h00m
+   (49698571703), 3h22m (49848253776), cancelled at 6h (50186966776; its
+   attempt 2 took 4h57m). The spread is the runners', not the recipe's
+   (llvm-zig is byte-identical across these runs). Proposal for the user:
+   reuse llvm-zig between runs (actions/cache or an artifact keyed on the
+   llvm-zig recipe, pixi.lock and source_date_epoch), since a release
+   that does not change llvm-zig rebuilds the same bytes; the byte gate
+   still covers it through omega. Not changed while the user is away.
 8. **Core v0.5.1 or later at the next llvm-zig-rebuilding release
    (decisions 45a, 46a, 2026-12-19):** problems traced to zig-toolchain-core
    are fixed in core (PR, signed tag, re-vendor as a tree-hash-checked byte
@@ -144,7 +151,7 @@ switches to this release.
    only on real links); check `scripts/canonicalize-conda.py` is a byte
    copy of its tag (v0.3.1, tree c9b7f1db…5940); byte gate as usual.
 
-## 2026-12-19 — next release prepared: omp.h compiles after R's `match` remap (decision 48a; branch feat/omp-h-match)
+## 2026-12-19 — release PUBLISHED: flang-rt-zig 7 / llvm-openmp 7 (commit b382554, CI run 50554064240; decision 48a, published 2026-12-20)
 
 **Finding (r-zig-pixi, CRAN compat rerun on linux-64):** omp.h's two
 `#pragma omp begin declare variant match(device={kind(host|nohost)})`
@@ -173,10 +180,69 @@ collides with a word in those pragmas.
   3 / flang-zig 5 must equal the published files.
 - llvm-openmp `about.description` mentions the header fix.
 
-**Gate (to do):** omega chain of `git archive <commit>` (linux-64), CI
-`build.yml` on six targets (osx-64 llvm-zig took 4h57m last time, Next
-actions 7), linux-64 byte check against omega, the omp.h tripwire line on
-every target, then the publish decision.
+**Gate:**
+- omega chain of `git archive b382554` (sha256 0014d3e4…, ~/rz/flang-omph):
+  CF-RESULT=0 in 36 min (cached inputs); libomp and omp.h tripwires OK.
+  flang-rt-zig 7 6243d416…, llvm-openmp 7 e4720e16…; lld-zig 3, flang-zig
+  5 and llvm-zig 3 identical to the published files.
+- The built omp.h with R's real headers (gamma, zig 0.17.1,
+  x86_64-linux-gnu.2.17): `#include <R.h>`, `<Rinternals.h>`, `<omp.h>`,
+  an `omp parallel` region and a `match()` call compile with -fopenmp
+  (rc 0); the published `_6` header fails the same file (rc 1).
+- CI `build.yml` run 50554064240 (six targets): all jobs green
+  (2026-12-19T23:31Z to 2026-12-20T09:22Z; osx-64 llvm-zig 2h59m), publish
+  job skipped. linux-64 flang-rt-zig 7 / llvm-openmp 7 / lld-zig 3 /
+  flang-zig 5 / llvm-zig 3 byte-identical to the omega chain. omp.h and
+  libomp tripwires OK on all six (cross win-arm64 included); every
+  built omp.h has the push/pop guard. lld-zig 3, flang-zig 5 and
+  flang-zig-wasm32/64 0 on all six subdirs byte-identical to the files
+  published on prefix.dev (repodata sha256). Artifacts on gamma:
+  `flang-pixi-repro/omp7-release/ci-50554064240/` (ci.sha256).
+- Mirror, other five subdirs (2026-12-20T09:28Z): the CI's flang-rt-zig 7
+  / llvm-openmp 7 for linux-aarch64, osx-64, osx-arm64, win-64 and
+  win-arm64 added (`rz-push.sh add flang`); all 12 build-7 files
+  downloaded back over HTTP with file and repodata sha256 equal to CI
+  (`mirror-verify.txt`); r-zig-pixi-ed told the names and sha256.
+  r-zig b19int relocked on all 12 `_7` files (lock 5c4d0a47) for its
+  stress run; libs-zig-pixi has no dependency on either package.
+- Downstream (r-zig-pixi-ed, 2026-12-20): r-zig build 19 on the `_7`
+  pair (lock 5c4d0a47, pin commit 084fbac): full R builds with 0
+  unexpected failures on omega linux-64 (11 ok), omicron osx-arm64 and
+  osx-64 (11 ok each), delta win-64 (14 ok); cartogramR, the `match`
+  case, builds everywhere. r-zig build 19 packages (six subdirs + wasm,
+  ref 084fbac) are on delta's mirror pinned to `_7`; release order:
+  these 12 `_7` files go to prefix.dev before r-zig's CI publish. Full
+  order: libs publish, flang `_7` upload (the CI files on the mirror, no
+  rebuild; r-zig's lock pins their sha256), `rz-push.sh sync`, r-zig lock
+  check, r-zig PR.
+  Publish set: `omp7-release/ci-50554064240/publish-set.txt` (+ .sha256).
+- Retain evidence for the publish (universe repodata, 2026-12-20): no
+  published package pins flang-rt-zig / llvm-openmp `_6`. r-zig 18 pins
+  `flang-rt-zig *_5` (already retained) and takes `llvm-openmp >=23.1.5
+  zig_*` unpinned. llvm-openmp 6 and 7 payloads differ only in `omp.h` on
+  all six subdirs (libomp byte-identical), so r-zig 18 with openmp 7 gets
+  the same runtime. blast 2.17.0 on universe (`llvm-openmp >=23.1.1`,
+  unpinned) also moves to 7, safe for the same reason (r-zig-pixi-ed
+  confirmed independently). Proposal: retain unchanged (6 not added).
+- **Local channel (user away, mandate 2026-12-19):** omega's linux-64
+  flang-rt-zig 7 / llvm-openmp 7 added to delta's universe mirror
+  (`rz-push.sh add flang`), downloaded back identical; r-zig-pixi-ed told
+  the file names. prefix.dev publish waits for the user.
+- **Published 2026-12-20 (user: decision 1a).** The 12 files of the
+  publish set (CI run 50554064240, no rebuild) uploaded to prefix.dev
+  universe at 23:56-23:57Z with `rattler-build upload prefix
+  --skip-existing`; each answers HEAD 303 and downloads back identical to
+  publish-set.sha256 (`omp7-release/ci-50554064240/prefix-verify.txt`).
+  Retain unchanged. libs' build-19 set is independent (no libs recipe
+  depends on llvm-openmp or flang-rt-zig), so the flang upload did not
+  wait for it.
+- Consumer test through the mirror (gamma, pixi 0.87.0, empty
+  RATTLER_CACHE_DIR and PIXI_CACHE_DIR, which the shared cache's sharded
+  prefix.dev index would otherwise shadow; channels mirror then
+  conda-forge, linux-64, with r-base): the lock names flang-rt-zig /
+  llvm-openmp zig_89e26e6_7, flang-zig _5, lld-zig _3; R headers + the
+  installed omp.h + `match()` compile with -fopenmp; `flang -fopenmp`
+  with `use omp_lib` runs 4 threads on the env's libomp.so.
 
 ## 2026-12-18 — release PUBLISHED: flang-rt-zig 6 / llvm-openmp 6 (commit 3b62029, CI run 50186966776; decision 43a)
 

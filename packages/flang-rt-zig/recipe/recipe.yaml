@@ -201,9 +201,9 @@ build:
   # 6: libomp can share a process with another OpenMP runtime (0002
   #    patch; macOS -unexported_symbol,__Z*; decision 41a, 2026-12-17).
   #    flang-rt-zig is rebuilt with it unchanged. Published 2026-12-18.
-  # 7 (next release, not yet released): omp.h compiles after R's
-  #    `#define match Rf_match` (0003 patch, decision 48a, 2026-12-19).
-  #    flang-rt-zig is rebuilt with it unchanged.
+  # 7: omp.h compiles after R's `#define match Rf_match` (0003 patch,
+  #    decision 48a, 2026-12-19). flang-rt-zig is rebuilt with it
+  #    unchanged. Published 2026-12-20 (CI 50554064240).
   number: 7
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's

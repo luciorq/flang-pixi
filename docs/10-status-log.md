@@ -151,6 +151,97 @@ switches to this release.
    only on real links); check `scripts/canonicalize-conda.py` is a byte
    copy of its tag (v0.3.1, tree c9b7f1db…5940); byte gate as usual.
 
+## 2026-12-20 — next release prepared: macOS runtime without static destructors (flang-rt-zig 8 / llvm-openmp 8; branch feat/flang-rt-no-static-dtors)
+
+**Finding (just-works, r-zig build 19 osx-arm64 first tier, 865/902 ok):**
+CRAN tweedie (Fortran 90, flang-rt-zig 7 static in tweedie.so) installs,
+loads and computes; `dyn.load(so); dyn.unload(so)` then R's exit dies
+with SIGSEGV (rc 139). linux-64 is fine. Not caused by build 7: every
+flang-rt build has the same static initializer.
+
+**Root cause (omicron, 2026-12-20; docs/12 §8 second effect):**
+- macOS crash report: `exit` → `__cxa_finalize_ranges` → call into an
+  unmapped address whose offset (0x4e6f8) is
+  `Fortran::runtime::Lock::~Lock()`, registered by
+  `__GLOBAL__sub_I_external_unit.cpp` with
+  `__cxa_atexit(dtor, lock, &__dso_handle)`.
+- tweedie.so: `___dso_handle` = `__mh_dylib_header` = 0xc4780 in
+  `(__DATA,__data)`, set by zig's Mach-O linker (flang-rt only references
+  the symbol). dlclose does not match the entries to the image, dyld
+  unmaps it, exit calls the stale entry.
+- Plain C repro with upstream zig 0.17.1 (`~/rz/flang-tw/dso`, run2.sh):
+  the `__cxa_atexit(..., &__dso_handle)` handler is skipped at dlclose and
+  exit segfaults; an `atexit()` handler from the same dylib runs at
+  dlclose (Apple's atexit uses dladdr).
+- r-zig's stress unloads every package (stress.R 1236-1261); in the
+  902-row osx-arm64 tier tweedie is the only exit crash (C++ images from
+  zig stayed mapped after dlclose in the repro).
+
+**Change:**
+- build.sh: `-fno-c++-static-destructors` added to CXXFLAGS on osx-*; the
+  runtime's static objects are process-lifetime locks.
+  `CloseAllExternalUnits` (plain atexit) unchanged.
+- libomp keeps its static destructors (`-fc++-static-destructors` in
+  OMP_CXXFLAGS, after the global flags; libomp.dylib is linked by
+  ld64.lld, whose `___dso_handle` is right). Checked with zig 0.17.1: the
+  negative flag removes the object's `___cxa_atexit` reference, the later
+  positive flag restores it.
+- Tripwire (osx): `nm -mA libflang_rt.runtime.a` has no undefined
+  `___cxa_atexit`.
+- flang-rt-zig 8 / llvm-openmp 8 (`next_release`); lld-zig 3 / flang-zig 5
+  unchanged; source_date_epoch stays 1797379200. linux and Windows
+  flags unchanged, so their flang-rt and libomp payloads should equal 7's
+  (only the build number differs).
+- Coordination: r-zig-pixi-ed agrees (no core Darwin rule until a C++ case
+  crashes; the zig linker facts stay with the user, no drafts) and will
+  test tweedie and cartogramR on 8 through delta's mirror.
+
+**Gate:**
+- Local osx-arm64 build (omicron, heavy lock 15:24-15:29Z): `git archive`
+  of af24034 (a `git stash create` snapshot of this branch's working tree,
+  tree 4db44d59; the user commits), flang-rt-zig only, seeded with CI
+  50554064240's osx-arm64 llvm-zig 3 / lld-zig 3 / flang-zig 5 in both
+  `channel/` and the rattler-build output dir (only the output dir is
+  exempt from `--exclude-newer`; seeding `channel/` alone fails the solve
+  because the seeds carry exactly the epoch). CF-RESULT=0 in 5 min; all
+  tripwires OK, including the new one. flang-rt-zig 8 be71073e…,
+  llvm-openmp 8 cd08ab44….
+- dlopen/dlclose/exit test (`~/rz/flang-dtors/test.sh`): a Fortran dylib
+  with formatted I/O, linked by upstream zig 0.17.1 against each runtime.
+  Runtime 7: 4 `___cxa_atexit` references, image unmapped, exit SIGSEGV
+  (rc 139) with or without the I/O call. Runtime 8: 0 references, rc 0
+  both ways.
+- llvm-openmp 8 payload identical to CI's llvm-openmp 7 (osx-arm64).
+- Scratch channel for r-zig's tweedie / cartogramR / mixed (flang-rt 7 +
+  llvm-openmp 8) test: omicron `~/rz/flang-dtors/scratch-chan`. Not on
+  delta's mirror: build 19's packages take `llvm-openmp >=23.1.5 zig_*`,
+  so an `_8` there would reach fresh build-19 solves untested
+  (r-zig-pixi-ed).
+- r-zig-pixi-ed on omicron (15:35-15:51Z, build 19 tree with only the two
+  osx-arm64 lock entries swapped to the scratch files, --frozen): tweedie
+  built on runtime 8 has 0 `___cxa_atexit` refs; dyn.load/dyn.unload +
+  exit rc 0 3/3, library + dtweedie + unloadNamespace rc 0 2/2 (runtime 7
+  baseline: rc 139 2/2); cartogramR stress ok. Mixed case (fresh build-19
+  consumer: llvm-openmp 8 + flang-rt 7): -fopenmp SHLIB with Rinternals.h
+  before omp.h runs 4 threads, data.table 4 threads ok, tweedie ok.
+- Placement: `_8` stays off delta's mirror and ships with r-zig build 20
+  (pins ==8) after CI builds all six subdirs (osx-64 untested so far);
+  recorded in r-zig's DECISIONS/HANDOVER.
+- Windows is unaffected (just-works, build 19 first tier on delta's
+  win2025 VM, 17:00Z: 849/897 ok, 0 unexpected, no Fortran failure):
+  tweedie's dyn.unload is clean. tweedie fails under `make -j12`
+  (`Semantic errors in findAccelStart.f90`) and installs on the serial
+  retry; that is module build order in the package's Makevars, not flang.
+- osx-64 local gate on iota (native Intel Mac, like CI's macos-26-intel;
+  same snapshot af24034, seeded with CI 50554064240's osx-64 llvm-zig 3 /
+  lld 3 / flang 5; 20:46-20:58Z): rb-stage green with all tripwires;
+  flang-rt-zig 8 d3ee4e68…, llvm-openmp 8 d94b0cee…; llvm-openmp 7 vs 8
+  payload identical. dlopen/dlclose/exit test (upstream zig 0.17.1
+  x86_64-macos): runtime 7 (4 `___cxa_atexit` refs) rc 139 with and
+  without a Fortran call; runtime 8 (0 refs) rc 0 both. Same result as
+  osx-arm64. Local files only, not on delta's mirror.
+- Pending: CI for all six subdirs after the push.
+
 ## 2026-12-19 — release PUBLISHED: flang-rt-zig 7 / llvm-openmp 7 (commit b382554, CI run 50554064240; decision 48a, published 2026-12-20)
 
 **Finding (r-zig-pixi, CRAN compat rerun on linux-64):** omp.h's two

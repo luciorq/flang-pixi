@@ -206,6 +206,19 @@ unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS \
 # scripts also hold with upstream zig (decision 2026-10-10, docs/17 §9).
 export CFLAGS="-O2 -fPIC -D_LIBCPP_VERSION=1 -g0 -fvisibility=hidden -mcpu=baseline"
 export CXXFLAGS="-O2 -fPIC -g0 -fvisibility=hidden -fvisibility-inlines-hidden -mcpu=baseline"
+# -fno-c++-static-destructors on macOS (build 8, 2026-12-20, docs/12 §8):
+# zig's Mach-O linker places ___dso_handle in __DATA, not at the Mach-O
+# header, so a consumer dylib linked by zig (an R package's .so) never runs
+# the __cxa_atexit(dtor, obj, &__dso_handle) entries of the runtime's static
+# objects at dlclose; dyld unmaps the image and exit() calls into the gap
+# (CRAN tweedie: dyn.unload, then SIGSEGV in __cxa_finalize_ranges at
+# exit). The runtime's static objects are process-lifetime locks, so they
+# need no destructor; plain atexit() (CloseAllExternalUnits) finds its image
+# with dladdr and is unaffected. libomp undoes the flag (OMP_CXXFLAGS below):
+# libomp.dylib is linked by ld64.lld, which places ___dso_handle correctly.
+if [[ "${target_platform}" == osx-* ]]; then
+  CXXFLAGS="${CXXFLAGS} -fno-c++-static-destructors"
+fi
 
 # Staging outputs get no PKG_NAME / PKG_VERSION from rattler-build (docs/16
 # §3c note); the recipe passes the LLVM major as FLANG_RT_MAJOR.
@@ -407,6 +420,8 @@ if [[ "${target_platform}" == osx-* ]]; then
   # cross-build 2026-11-11 (docs/10).
   mkdir -p "${SRC_DIR}/omp-darwin-stub/sys"; : > "${SRC_DIR}/omp-darwin-stub/sys/syscall.h"
   OMP_CXXFLAGS="${OMP_CXXFLAGS} -I${SRC_DIR}/omp-darwin-stub"
+  # Static destructors back on for libomp alone (build 8; see CXXFLAGS).
+  OMP_CXXFLAGS="${OMP_CXXFLAGS} -fc++-static-destructors"
   # zig's own Mach-O linker exports ___dso_handle from every dylib, and a
   # dylib exporting it breaks Apple ld's link of an archive's static
   # initializer on the same line (docs/16 §3d) — `flang -fopenmp` with
@@ -790,6 +805,12 @@ else
   else
     echo "WARNING: no llvm-objdump; skipping the hidden-visibility tripwire" >&2
   fi
+fi
+if [[ "${target_platform}" == osx-* ]]; then
+  # build 8 (docs/12 §8): no static-destructor registrations in the runtime.
+  _cxa=$(nm -mA "${_rt_a}" 2>/dev/null | grep -E "undefined.* ___cxa_atexit\$" || true)
+  [[ -z "${_cxa}" ]] || _tw_fail "libflang_rt.runtime.a still calls __cxa_atexit (zig's ___dso_handle breaks dlclose; -fno-c++-static-destructors missing?): ${_cxa}"
+  echo "runtime tripwire OK: no __cxa_atexit in the runtime archive (macOS, docs/12 §8)"
 fi
 echo "runtime tripwire OK: static-only archive, ${_probe_sym} hidden (docs/16 §3d)"
 

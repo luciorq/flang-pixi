@@ -204,7 +204,13 @@ build:
   # 7: omp.h compiles after R's `#define match Rf_match` (0003 patch,
   #    decision 48a, 2026-12-19). flang-rt-zig is rebuilt with it
   #    unchanged. Published 2026-12-20 (CI 50554064240).
-  number: 7
+  # 8 (next release, not yet released): macOS runtime without static
+  #    destructors (-fno-c++-static-destructors, build.sh): zig's Mach-O
+  #    linker puts ___dso_handle in __DATA, so a zig-linked R package .so
+  #    that is dlclosed leaves the runtime's __cxa_atexit entries behind and
+  #    exit() crashes (CRAN tweedie, docs/12 §8). llvm-openmp is rebuilt
+  #    with its static destructors kept (OMP_CXXFLAGS).
+  number: 8
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
   # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,

@@ -311,5 +311,36 @@ script relinks with lld-zig's `ld64.lld`, adding zig's own compiler_rt
 libSystem). Result on omicron: 1,649 exports (the conda build's count), no
 `___dso_handle`, minos 11.0, libSystem only.
 
+**Second effect (found 2026-12-20, r-zig build 19, CRAN tweedie on
+osx-arm64):** the synthetic symbols are also at the wrong address. In a
+zig-linked dylib `___dso_handle`, `__mh_dylib_header` and `dyld_private`
+sit at the start of `(__DATA,__data)` (tweedie.so: 0xc4780), not at the
+Mach-O header (start of `__TEXT`) as with ld64. A
+`__cxa_atexit(dtor, obj, &__dso_handle)` registration (every C++ static
+destructor) is then not matched to the image when it is dlclosed: dyld
+unmaps the image, and `exit()` calls the stale entry (SIGSEGV,
+`KERN_INVALID_ADDRESS` in `__cxa_finalize_ranges`). Plain `atexit()` is
+fine: Apple's libc finds its image with `dladdr`. tweedie.so holds
+flang-rt statically; the crashing entry was
+`Fortran::runtime::Lock::~Lock()` from external-unit.cpp's static
+initializer (`R: dyn.load(...); dyn.unload(...)`, then rc 139 at exit).
+
+```
+# omicron ~/rz/flang-tw/dso (lib2.c, main2.c, run2.sh), zig 0.17.1
+# lib2.c: a constructor registers __cxa_atexit(h1, 0, &__dso_handle) and atexit(h2)
+zig cc -target aarch64-macos.13.0 -shared -fPIC lib2.c -o lib2.dylib
+nm -m lib2.dylib | grep dso_handle   # (__DATA,__data) external ___dso_handle
+./main2 lib2.dylib                   # dlopen, dlclose: h2 runs, image unmapped;
+                                     # exit: SIGSEGV (rc 139), h1 never ran
+```
+
+C++ test dylibs from zig c++ stayed mapped after dlclose in the same test
+(so a C++ static destructor there runs at exit, not at dlclose, and does
+not crash); tweedie.so, with no libc++, is unmapped. flang-pixi's
+mitigation: flang-rt-zig 8 builds the macOS runtime with
+`-fno-c++-static-destructors` (its static objects are process-lifetime
+locks), with a tripwire that the archive references no `___cxa_atexit`.
+
 **Suggested fix upstream:** create `___dso_handle` (and
-`__mh_dylib_header`) with `N_PEXT` set, as ld64 does.
+`__mh_dylib_header`) at the Mach-O header's address with `N_PEXT` set, as
+ld64 does.

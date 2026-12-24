@@ -133,9 +133,10 @@ switches to this release.
    3h15m-5h17m, cancelled at 6h twice; runner spread, llvm-zig is
    byte-identical across the runs). Decision 4a (2026-12-21): llvm-zig is
    cached in CI, keyed on its inputs (branch `feat/llvm-cache`, docs/08
-   "llvm-zig cache"; entry 2026-12-21 (later)). To do after the merge:
-   one dispatch on `main` (all six targets) fills the cache (a miss
-   everywhere), a second shows hits; one `rebuild_llvm` run later checks
+   "llvm-zig cache"; entry 2026-12-21 (later)). Tested on the branch
+   (linux-aarch64): miss then hit, llvm job 77 -> 7 min, all five packages
+   identical. To do after the merge: one six-target dispatch on `main`
+   fills the cache for every branch; one `rebuild_llvm` run later checks
    that a rebuild still matches.
 8. **Shims on core (decisions 45a, 46a).** Core v0.6.0 is vendored
    (entry 2026-12-21). The shims do not call it yet: query-only calls
@@ -175,8 +176,17 @@ Evidence before any CI run:
   same in all five runs.
 - actionlint: no new findings (the four it reports were there before:
   three runner labels it does not know, one shellcheck note in publish).
-- Not yet run on GitHub: the restore and save actions themselves
-  (actions/cache v6.1.0) and Windows bash. Next actions 7 has the check.
+- On GitHub (branch feat/llvm-cache ef699a4, `targets=linux-aarch64`,
+  user decision 6a, 2026-12-22): run 50923380462 missed
+  (`Cache not found`), built llvm-zig in 77 min and saved
+  `llvm-zig-linux-aarch64-native-1797379200-375657cfd436ad7b03f1d55d`
+  (650 MB). Run 50946156530 hit: sha256 OK, canonicalize left it
+  unchanged, llvm job 6 min 36 s. Both runs green, and their five
+  packages are byte-identical: llvm-zig 3 6b578554..., lld-zig 3
+  0a0b9d34..., flang-zig 5 7478dfe7..., flang-rt-zig 8 6c51a98d...,
+  llvm-openmp 8 9f0fb373... (not compared with the published `_8`: this
+  branch changes info/recipe, so whole-file hashes differ anyway).
+  Not yet run: Windows bash (win-64, the win-arm64 cross step).
 
 **Shims on core (Next actions 8): waiting (user 2026-12-21).** The user
 asked whether design A puts a compiled shim into the packages. It does

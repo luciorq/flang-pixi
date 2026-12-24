@@ -200,9 +200,9 @@ RESTART_PROMPT.md      current state and decisions, read first in a new session
 ## Shared code: zig-toolchain-core
 
 flang-pixi, r-zig-pixi and libs-zig-pixi share their zig toolchain rules
-through zig-toolchain-core. flang-pixi vendors core v0.6.0's whole tree
+through zig-toolchain-core. flang-pixi vendors core v0.6.1's whole tree
 under `vendor/zig-toolchain-core/` (tag and tree hash in
-`vendor/zig-toolchain-core.txt`; docs/10, entry 2026-12-21). The build
+`vendor/zig-toolchain-core.txt`; docs/10, entries 2026-12-21 and 2026-12-24). The build
 uses its package canonicalizer (`tools/canonicalize-conda/`) and its
 Mach-O relocatability check (`tools/check-macho-relocatable/`). The rules:
 
@@ -215,7 +215,7 @@ Mach-O relocatability check (`tools/check-macho-relocatable/`). The rules:
   never worked around in this repository's recipes, wrappers or scripts
   (decision 45a, 2026-12-19).
 
-Core v0.6.0 is vendored (2026-12-21), but the compiler shims do not use
+Core is vendored (v0.6.0 on 2026-12-21, v0.6.1 on 2026-12-24), but the compiler shims do not use
 it yet. Today the build-time compiler shims classify arguments themselves: the unix shim that each recipe's `build.sh` writes
 out gives query-only calls (`-v`, `-###`, `-dumpmachine`, ...) the
 glibc-floored linux target and, because it treats any call without

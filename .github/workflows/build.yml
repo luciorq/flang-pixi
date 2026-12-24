@@ -3,11 +3,15 @@ name: build
 # The release build (docs/08-ci.md, docs/14-publishing-runbook.md):
 #
 #   census   — every runner label: cores / RAM / free disk + the stage-0 zig probe
+#   vendor   — the vendored zig-toolchain-core matches its recorded tree hash
 #   stages   — llvm → lld → flang → flang-rt → smoke, one job per stage per
 #              target, channel/ handed between jobs as an artifact
 #   wasm     — flang-zig-wasm32 / flang-zig-wasm64 on linux-64, after flang-rt
 #   win-arm64 cross-built on windows-2025 from the win-64 artifacts, validated
 #              on windows-11-arm
+#   llvm-zig — taken from the actions cache when its inputs are unchanged
+#              (decision 4a, docs/08 "llvm-zig cache"); rebuild_llvm forces
+#              a build and compares it with the cached bytes
 #   publish  — manual only, consumer set only (never llvm-zig), needs
 #              secrets.PREFIX_API_KEY. Releases so far were uploaded from a
 #              host after the byte gate instead (docs/14).
@@ -33,6 +37,10 @@ on:
         type: boolean
       skip_census:
         description: "Skip the census/probe jobs"
+        default: false
+        type: boolean
+      rebuild_llvm:
+        description: "Build llvm-zig even when the llvm-zig cache has it (and compare with the cached bytes)"
         default: false
         type: boolean
   pull_request:
@@ -147,6 +155,7 @@ jobs:
           pixi-version: v0.87.0
           environments: zig-probe
           cache: true
+          cache-write: ${{ github.ref == 'refs/heads/main' }}   # docs/08 "llvm-zig cache"
       - name: probe
         if: matrix.probe && runner.os != 'Windows'
         run: pixi run probe
@@ -179,6 +188,9 @@ jobs:
           target: ${{ matrix.target }}
           artifact: channel-${{ matrix.target }}
           restore: "false"
+          # decision 4a: reuse a cached llvm-zig with the same inputs
+          # (docs/08 "llvm-zig cache"); rebuild_llvm builds and compares
+          cache: ${{ inputs.rebuild_llvm && 'rebuild' || 'use' }}
 
   lld:
     name: 1.5 lld-zig (${{ matrix.target }})
@@ -297,6 +309,7 @@ jobs:
           extra_artifact: channel-win-64
           restore: ${{ matrix.package != 'llvm-zig' }}
           test: skip
+          cache: ${{ matrix.package != 'llvm-zig' && 'none' || inputs.rebuild_llvm && 'rebuild' || 'use' }}
 
   validate-win-arm64:
     name: smoke (win-arm64)

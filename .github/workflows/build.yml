@@ -89,6 +89,24 @@ jobs:
               f.write(f"has_native={'true' if native else 'false'}\n")
               f.write(f"has_linux64={'true' if 'linux-64' in native else 'false'}\n")
 
+  # The vendored zig-toolchain-core must be the recorded tag's tree, byte for
+  # byte (core README "Vendoring", step 3; vendor/zig-toolchain-core.txt).
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: zig-toolchain-core tree hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          z=zig-x86_64-linux-0.17.1
+          curl -fsSL -o "$RUNNER_TEMP/$z.tar.xz" "https://ziglang.org/download/0.17.1/$z.tar.xz"
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/$z.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/$z.tar.xz" -C "$RUNNER_TEMP"
+          ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zgc" ZIG_LOCAL_CACHE_DIR="$RUNNER_TEMP/zlc" \
+            scripts/check-vendor.sh "$RUNNER_TEMP/$z/zig"
+
   # ---------------------------------------------------------------------------
   census:
     if: ${{ !inputs.skip_census }}

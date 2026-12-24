@@ -190,12 +190,14 @@ build:
   #    `next_release` in scripts/build-alignment.json). Also ships dllcrt2.o
   #    on Windows (extract-zig-crt.ps1), so `flang -shared` links (docs/10
   #    2026-12-04). Local dev builds carry this number before the release.
-  # 3 (next release, not yet released): reproducible builds (docs/10
+  # 3: reproducible builds (docs/10
   #    2026-12-07): -ffile-prefix-map in the zig shims, LLVM_APPEND_VC_REV=OFF.
-  # 4 (next release, not yet released): libomp without host-library
+  #    Published 2026-12-13.
+  # 4: libomp without host-library
   #    probes (0001 patch, decision 22a); lld-zig a direct macOS build dep
-  #    (decision 21a); canonicalize-conda from core v0.3.1.
-  # 5 (next release, not yet released): built with llvm-zig 3 / flang-zig 5
+  #    (decision 21a); canonicalize-conda from core v0.3.1. Published
+  #    2026-12-16, pruned 2026-12-17 (decision 40a).
+  # 5: built with llvm-zig 3 / flang-zig 5
   #    (WebAssembly backend added, decision 28b, 2026-12-15); pins lld-zig 3.
   #    Published 2026-12-17.
   # 6: libomp can share a process with another OpenMP runtime (0002

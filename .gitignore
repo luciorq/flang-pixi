@@ -66,3 +66,7 @@ packages/*/.pixi/
 
 packages/*/.pixi/
 
+
+# The vendored zig-toolchain-core is a whole-tree byte copy (its fixture
+# in.conda included); nothing under vendor/ is ignored.
+!vendor/**

@@ -123,10 +123,10 @@ runs:
         epoch="${SOURCE_DATE_EPOCH:-$(pixi run python -c 'import json; print(json.load(open("scripts/build-alignment.json"))["source_date_epoch"])')}"
         # osx packages are not relinked: no absolute Mach-O load paths allowed
         # shellcheck disable=SC2086
-        pixi run python scripts/check-macho-relocatable.py $built
+        pixi run python vendor/zig-toolchain-core/tools/check-macho-relocatable/check-macho-relocatable.py $built
         dir="$(pwd)/$OUT"; [[ "$RUNNER_OS" == Windows ]] && dir="$(cygpath -w "$dir")"
         # shellcheck disable=SC2086
-        pixi run python scripts/canonicalize-conda.py --epoch "$epoch" --map "$dir=/rb-out" $built
+        pixi run python vendor/zig-toolchain-core/tools/canonicalize-conda/canonicalize-conda.py --epoch "$epoch" --map "$dir=/rb-out" $built
         pixi exec rattler-index fs "$OUT" --force
 
     - name: drop work trees before upload

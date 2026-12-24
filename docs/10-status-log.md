@@ -12,7 +12,7 @@ successes here — a recorded failure stops the next session from repeating it.
 ## Current state at a glance
 
 *(rewritten 2026-11-12; dated lines added on top since, newest first, last
-2026-12-18. The table and the 2026-12-04 paragraph below are the
+2026-12-21. The table and the 2026-12-04 paragraph below are the
 conda-forge-zig generation's record; the 23.1.1 tables are in the entries
 2026-09-18 → 2026-10-11)*
 
@@ -20,6 +20,13 @@ Platforms ordered by value to [r-zig-pixi](11-r-zig-integration.md), not ease.
 Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
+
+**2026-12-21:** flang-rt-zig `_8` / llvm-openmp `_8` on six subdirs are
+published (CI run 50710698161, commit 0b4b9c8): the macOS runtime has no
+C++ static destructors (dlclose crash with zig's Mach-O linker, docs/12
+§8). `_7` (2026-12-20, omp.h `match` guard) is retained for r-zig build
+19. `test.yml` green on six runners. zig-toolchain-core v0.6.0 is
+vendored on branch chore/core-v0.6.0.
 
 **2026-12-18:** flang-rt-zig `_6` / llvm-openmp `_6` on six subdirs are
 published (CI run 50186966776, commit 3b62029, entry 2026-12-18): libomp
@@ -87,13 +94,11 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-0. **Next release in progress (branch feat/omp-h-match, decision 48a):**
-   flang-rt-zig 7 / llvm-openmp 7, omp.h guards `match` against R's
-   Rinternals.h remap; gate in the 2026-12-19 entry.
-0b. ~~Release (decisions 41a, 42a)~~ published 2026-12-18 (decision
-   43a): flang-rt-zig 6 / llvm-openmp 6. r-zig-pixi relocks its build 19
-   to `llvm-openmp ==23.1.5 zig_*_6` / flang-rt-zig 6 (flang-zig stays 5).
-1. **Retain clean-up (waits on r-zig-pixi).** r-zig-pixi's build 18 pins
+0. ~~Releases 7 and 8~~ published: flang-rt-zig 7 / llvm-openmp 7
+   (2026-12-20, decision 1a) and flang-rt-zig 8 / llvm-openmp 8
+   (2026-12-21, decision 3b). No release is in progress.
+1. **Retain clean-up (waits on r-zig-pixi; user 2026-12-21: after
+   r-zig-pixi publishes and cleans its own packages).** r-zig-pixi's build 18 pins
    flang-zig 5 / flang-rt-zig 5 (`llvm-openmp zig_*_5` joined retain with
    flang-rt-zig 5 on 2026-12-18; drop both once no published r-zig build
    pins them). The `_4` set was pruned 2026-12-17
@@ -103,8 +108,11 @@ switches to this release.
    `prune-universe.py` dry run, and `--apply` only on the user's word.
    flang-zig 0, 1 / lld 0 / flang-rt 1 / llvm-openmp 1 stay for
    r-zig-compilers 15–17.
-2. **Remote branch `feat/flang-wasm`** is merged (main 9166aa2); the user
-   deletes it on origin.
+   flang-rt-zig 7 / llvm-openmp 7 joined retain 2026-12-21 (r-zig build
+   19 pins the `_7` pair).
+2. **Merged remote branches** `feat/omp-h-match` and
+   `feat/flang-rt-no-static-dtors`: the user deletes them on origin
+   (`feat/flang-wasm` and `feat/omp-coexist` are gone).
 3. **Next toolchain step (decision 25a):** LLVM stays 23.1.5 until the
    next zig bump; that bump is one wave on all six subdirs with the byte
    gate (CI vs one independent host build). Open choice for that wave:
@@ -119,7 +127,7 @@ switches to this release.
    `docs/11-r-zig-integration.md`, not in the index), `test.yml`'s OpenMP
    step name ("against conda-forge libomp"), `stage-release.sh` reads the
    hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
-   by decision.
+   by decision (user 2026-12-21: no upstream report, docs/12 §8 included).
 7. **osx-64 llvm-zig is near the 6-hour job limit** (macos-26-intel,
    attempt 1 of each run): 3h19m (48489469134), cancelled at 6h
    (48815756463), 5h17m (48957478115), 3h15m (49560880108), 4h00m
@@ -129,27 +137,109 @@ switches to this release.
    reuse llvm-zig between runs (actions/cache or an artifact keyed on the
    llvm-zig recipe, pixi.lock and source_date_epoch), since a release
    that does not change llvm-zig rebuilds the same bytes; the byte gate
-   still covers it through omega. Not changed while the user is away.
-8. **Core v0.5.1 or later at the next llvm-zig-rebuilding release
-   (decisions 45a, 46a, 2026-12-19):** problems traced to zig-toolchain-core
-   are fixed in core (PR, signed tag, re-vendor as a tree-hash-checked byte
-   copy), not by workarounds in our recipes or scripts. The unix shim that
-   each recipe's `build.sh` writes out (heredoc; `zig-shim.zig` is the
-   Windows shim only, corrected 2026-12-19 after a review) prepends the
-   floored `-target <arch>-linux-gnu.2.17` to query-only calls too
-   (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`), which clang
-   rejects after answering, and on linux adds `-Wl,--strip-debug` to them
-   (its `link=x` default treats every call without -c/-E/-S as a link;
-   llvm-zig build.sh:85). No build has hit either. Fix: re-vendor the
-   newest core tag at that time (v0.5.1 or later: v0.5.1 adds the ZT-176
-   fix, no `-Wl,--strip-debug` on queries; v0.5.0 was fc314ad, tree
-   ded01b15a334a167177a025f46a5968182f56915635dcc32cd23f753f8747fec),
-   verifying the tree hash against the tag's README record by hand (no CI
-   step checks it yet); have the unix shim, and `zig-shim.zig` where the
-   same logic applies, take the target and the query/link classification
-   from core (`ztc.query_words.target()`, rule group M-21; the strip flag
-   only on real links); check `scripts/canonicalize-conda.py` is a byte
-   copy of its tag (v0.3.1, tree c9b7f1db…5940); byte gate as usual.
+   still covers it through omega. User 2026-12-21: reuse llvm-zig;
+   design options in the 2026-12-21 entry, choice pending.
+8. **Shims on core (decisions 45a, 46a; user 2026-12-21: "re-vendor it
+   now").** Core v0.6.0 is vendored (`vendor/zig-toolchain-core/`,
+   tree-hash-checked in CI; entry 2026-12-21). Still to do: the unix
+   shim that each recipe's `build.sh` writes out (heredoc), and
+   `zig-shim.zig` (Windows) where the same logic applies, take the target
+   of a query and the query/link classification from core
+   (`ztc.query_words.target()`, `query_words.isQuery`; rule group M-21,
+   ZT-176), so query-only calls (`-dumpversion`, `-dumpmachine`, `-v`,
+   `-###`, `-print-*`) get neither the glibc-floored target nor
+   `-Wl,--strip-debug` (llvm-zig build.sh:85, `link=x`). No build has hit
+   either. Design options in the 2026-12-21 entry, choice pending; byte
+   gate as usual.
+
+## 2026-12-21 — zig-toolchain-core v0.6.0 vendored, recipe comments, clean-up, `test.yml` on 7/8 (branch chore/core-v0.6.0)
+
+**User decisions (2026-12-21):** README to builds 7/8 (1a, on main);
+stale recipe comments fixed now (2b); delete everything not needed any
+more (3a); retain clean-up waits until r-zig-pixi publishes and cleans its
+own packages; reuse llvm-zig in CI (design below, choice pending);
+re-vendor core now (46a), with the comments; no upstream report.
+
+**Core v0.6.0 vendored (decisions 45a, 46a):**
+- `vendor/zig-toolchain-core/` is `git archive v0.6.0` (tag object
+  30ec9f4, commit 502383693c1e11bc6581a2304bd8d92a0a8b6570; good signature,
+  RSA A375CE22…6C607A). 56 files, `.gitattributes` (`* -text`) included;
+  `.gitignore` un-ignores `vendor/**` (the fixture `in.conda`).
+- Tree hash 4e8141e8964a548b4754d753fd2e9a8cb1fe2d4b64f9c64d1be8554d9bb493e3
+  (the tag's `tools/tree-hash.zig`, zig 0.17.1, gamma). The same method
+  gives v0.5.0's recorded ded01b15…7fec; libs-zig-pixi records the same
+  hash for the same commit. Record: `vendor/zig-toolchain-core.txt`.
+- CI: new `build.yml` job `vendor` (sha-pinned zig 0.17.1 linux tarball,
+  `scripts/check-vendor.sh`) fails on any tree difference. Local check OK.
+- The build now runs the vendored tools: `rb-stage.sh`, `rb-stage.bat`
+  and the stage action call `vendor/zig-toolchain-core/tools/
+  canonicalize-conda/canonicalize-conda.py` and `.../check-macho-
+  relocatable/check-macho-relocatable.py`; the copies in `scripts/` are
+  removed. Both were already byte copies of v0.6.0's (the canonicalizer is
+  unchanged since v0.3.1), so no package changes. Check: the vendored
+  canonicalizer leaves the published llvm-openmp-23.1.5-zig_89e26e6_8.conda
+  byte-identical (9788162b…).
+- Not done yet: the shims do not call core (Next actions 8; design below).
+
+**Recipe comments (2b):** the ten "next release, not yet released" lines
+(llvm-zig 2/3, lld-zig 2/3, flang-zig 3/4/5, flang-rt-zig 3/4/5) now say
+when each build was published (or built, for llvm-zig, which is never
+uploaded) and that the `_4` set was pruned. Comments travel in
+`info/recipe`, so the next build of each package carries them; payloads
+do not change.
+
+**`test.yml` against universe (run 50899312172, main 6e421c2):** green on
+all six native runners with flang-rt-zig 8 / llvm-openmp 8, lld-zig 3,
+flang-zig 5 (the README's "last green" moves to 2026-12-21).
+
+**Clean-up (3a):** scratch build trees deleted, chain scripts and logs
+kept: omicron `~/rz/flang-dtors`, `~/rz/flang-tw` and the
+conda-forge-zig-era `~/flang-pixi-rbout` (7.4 GB, 2026-10-10); iota
+`~/rz/flang-dtors-x64`; omega `~/rz/flang-dtors8`, `~/rz/flang-omp6`,
+`~/rz/flang-omph`, `~/rz/flang-wasm` (its `pcache`/`rcache` stay: every
+omega chain script uses them). gamma `flang-pixi-repro/`: 24 GB to 900 KB
+(package copies, extracted trees, the consumer-test env, the staged
+Ubuntu arm64 image and zig tarballs removed; checksum lists, publish
+sets, verify logs and repro sources kept).
+
+**Design: reuse llvm-zig in CI (Next actions 7).** llvm-zig is the same
+bytes in every run that does not change its inputs (checked on every
+release since 2026-12-13), and osx-64 spends 3-5 h, twice over the 6 h
+limit, rebuilding it.
+- A, content-keyed cache: the llvm job computes a key from everything that
+  reaches llvm-zig's bytes (packages/llvm-zig/recipe/**, pixi.lock,
+  rb-stage.sh, the stage action, the vendored canonicalizer,
+  `source_date_epoch`, the target) and restores the `.conda` from
+  `actions/cache` on a hit, skipping the build; a miss builds and saves.
+  All six targets fit (about 3.5 GB of the 10 GB repository cache); an
+  entry unused for 7 days is evicted and rebuilt. A `rebuild_llvm`
+  dispatch input forces a fresh build. The job summary records hit or
+  miss and the sha256.
+- B, explicit reuse: a dispatch input `llvm_from_run=<run id>` makes the
+  llvm job download that run's `channel-<target>` artifact (90-day
+  retention) and check a key file stored with it; a mismatch fails the
+  job. Manual, and the reused run id goes into docs/10.
+- C, both: A by default, B as an override.
+- The byte gate is unchanged: omega's chain builds linux-64 from the same
+  commit, and any change to llvm-zig's inputs changes the key.
+
+**Design: shims on core (Next actions 8).** core's `query_words` is Zig,
+so a bash shim cannot call it directly.
+- A, one Zig shim on every platform: `zig-shim.zig` (today the Windows
+  multi-call shim, byte-identical in the four recipes) takes over the unix
+  heredoc's logic (exclude-libs drop, darwin target rewrite, the ld64
+  dylib redirect, prefix maps, `--strip-debug` / `-S` / SDK version) and
+  imports the vendored core for the query target and `isQuery`. build.sh
+  compiles it with the build's zig, as build.bat already does. Gate: every
+  package's payload must equal the release-8 set, since compile and link
+  lines do not change.
+- B, keep the bash shims and add a small core-backed helper that the shim
+  calls for every compiler invocation: a smaller change, but one extra
+  process per call (LLVM makes thousands) and logic in two languages.
+- C, wait for the next zig bump (46a's original timing); the vendored core
+  stays as it is.
+- Any shim change goes into `info/recipe`, so it ships with the next
+  release of each package.
 
 ## 2026-12-20 — release PUBLISHED: flang-rt-zig 8 / llvm-openmp 8, macOS runtime without static destructors (commit 0b4b9c8, CI run 50710698161; published 2026-12-21)
 

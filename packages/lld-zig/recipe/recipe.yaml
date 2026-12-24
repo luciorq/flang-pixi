@@ -128,10 +128,12 @@ build:
   # 1: the upstream-zig switch (zig 0.17.1 from ziglang.org, docs/19 §6a;
   #    `next_release` in scripts/build-alignment.json). Local dev builds
   #    carry this number before the release.
-  # 2 (next release, not yet released): reproducible builds (docs/10
+  # 2: reproducible builds (docs/10
   #    2026-12-07): -ffile-prefix-map in the zig shims, LLVM_APPEND_VC_REV=OFF.
-  # 3 (next release, not yet released): LLVM targets X86;AArch64;WebAssembly
+  #    Published 2026-12-13.
+  # 3: LLVM targets X86;AArch64;WebAssembly
   #    (decision 28b, 2026-12-15), for the flang-zig-wasm compilers.
+  #    Published 2026-12-17.
   number: 3
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's

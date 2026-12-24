@@ -220,11 +220,12 @@ it yet. Today the build-time compiler shims classify arguments themselves: the u
 out gives query-only calls (`-v`, `-###`, `-dumpmachine`, ...) the
 glibc-floored linux target and, because it treats any call without
 `-c`/`-E`/`-S` as a link, `-Wl,--strip-debug`; `zig-shim.zig`, the
-Windows shim, has its own copy of the target logic. The shim change
-replaces this classification with core's (`query_words` for the target,
-its query handling for the strip flag) in the unix shim, and in
-`zig-shim.zig` where it applies (decision 46a; docs/10 "Next
-actions" 8).
+Windows shim, has its own copy of the target logic. At the next zig
+bump `zig-shim.zig` becomes the one shim on every platform, compiled from
+source at build time (no shim binary ships), and takes this
+classification from core (`query_words` for the target, its query
+handling for the strip flag); the unix bash shims go away (decisions
+46a, 5a 2026-12-24; docs/10 "Next actions" 8).
 
 ## Relationship to conda-forge
 

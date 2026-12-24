@@ -143,14 +143,30 @@ switches to this release.
    identical. To do after the merge: one six-target dispatch on `main`
    fills the cache for every branch; one `rebuild_llvm` run later checks
    that a rebuild still matches.
-8. **Shims on core (decisions 45a, 46a).** Core is vendored (v0.6.0
+8. **Shims on core (decisions 45a, 46a, 5a).** Core is vendored (v0.6.0
    entry 2026-12-21, v0.6.1 entry 2026-12-24). The shims do not call it yet: query-only calls
    (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`) would still
    get the glibc-floored target and `-Wl,--strip-debug` (rule group M-21,
-   ZT-176; no build has hit either). User 2026-12-21: leaning to one Zig
-   shim on every platform (design A), but wait; maybe a single toolchain
-   package as libs-zig-pixi's `zig-toolchain`. Options in the entry
-   2026-12-21 (later), choice pending.
+   ZT-176; no build has hit either). **Decided 5a (user 2026-12-24):** one
+   Zig shim (`zig-shim.zig`), compiled from source at build time on every
+   platform, takes its target and query/link logic from core
+   (`ztc.query_words`) and replaces the unix bash heredoc shims. No shim
+   binary ships; only the source travels in `info/recipe`. Done at the
+   next zig bump (which rebuilds all four packages anyway), byte-gated.
+   Not a toolchain package (5b/5c not chosen).
+
+## 2026-12-24 (later) — decision 5a: one Zig shim on every platform, at the next zig bump
+
+User chose 5a for the shims-on-core question (options in the entry
+2026-12-21 (later)). At the next zig bump `zig-shim.zig` becomes the shim
+on linux, macOS and Windows: compiled into `$SRC_DIR` / `%SRC_DIR%` by each
+`build.sh` / `build.bat`, with its target and query/link classification
+taken from the vendored core (`ztc.query_words`), so query-only calls lose
+the glibc floor and `-Wl,--strip-debug` (ZT-176). The bash heredoc shims go
+away. Nothing new ships: the packages carry the shim source in
+`info/recipe` only, as win-64 flang-zig _5 does today. Not a separate
+toolchain package (5b) and not libs' `zig-toolchain` (5c). Release gate
+unchanged: CI linux-64 equals an omega cold build.
 
 ## 2026-12-24 — zig-toolchain-core v0.6.1 re-vendored (branch chore/core-v0.6.1)
 

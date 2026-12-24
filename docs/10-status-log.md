@@ -12,7 +12,7 @@ successes here — a recorded failure stops the next session from repeating it.
 ## Current state at a glance
 
 *(rewritten 2026-11-12; dated lines added on top since, newest first, last
-2026-12-21. The table and the 2026-12-04 paragraph below are the
+2026-12-24. The table and the 2026-12-04 paragraph below are the
 conda-forge-zig generation's record; the 23.1.1 tables are in the entries
 2026-09-18 → 2026-10-11)*
 
@@ -20,6 +20,11 @@ Platforms ordered by value to [r-zig-pixi](11-r-zig-integration.md), not ease.
 Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
+
+**2026-12-24:** main f5eb420 holds core v0.6.0 vendored and the llvm-zig
+CI cache (decision 4a); the first six-target run on main (51598846408)
+fills the cache. Core v0.6.1 (metadata only) re-vendored on branch
+chore/core-v0.6.1.
 
 **2026-12-21:** flang-rt-zig `_8` / llvm-openmp `_8` on six subdirs are
 published (CI run 50710698161, commit 0b4b9c8): the macOS runtime has no
@@ -138,14 +143,33 @@ switches to this release.
    identical. To do after the merge: one six-target dispatch on `main`
    fills the cache for every branch; one `rebuild_llvm` run later checks
    that a rebuild still matches.
-8. **Shims on core (decisions 45a, 46a).** Core v0.6.0 is vendored
-   (entry 2026-12-21). The shims do not call it yet: query-only calls
+8. **Shims on core (decisions 45a, 46a).** Core is vendored (v0.6.0
+   entry 2026-12-21, v0.6.1 entry 2026-12-24). The shims do not call it yet: query-only calls
    (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`) would still
    get the glibc-floored target and `-Wl,--strip-debug` (rule group M-21,
    ZT-176; no build has hit either). User 2026-12-21: leaning to one Zig
    shim on every platform (design A), but wait; maybe a single toolchain
    package as libs-zig-pixi's `zig-toolchain`. Options in the entry
    2026-12-21 (later), choice pending.
+
+## 2026-12-24 — zig-toolchain-core v0.6.1 re-vendored (branch chore/core-v0.6.1)
+
+Core released v0.6.1 (user 2026-12-24). Tag object 0b07b02, commit
+9fa9c69705125c02ae9ef7ea01f2a8fa6e083a42, good signature (RSA
+A375CE22...6C607A). Against v0.6.0 it changes only `build.zig.zon`
+(`.version` "0.0.0" -> "0.6.1") and a README paragraph ("No code or API
+change"); `git diff v0.6.0 v0.6.1 -- tools src` is empty.
+- `vendor/zig-toolchain-core/` replaced with `git archive v0.6.1`; the
+  diff is those two files. Tree hash e9c07b0485e71a4a2dae9a6bac28ce0a
+  bdca601a075630547fe529a705c6e0c (gamma, zig 0.17.1, the tag's
+  `tools/tree-hash.zig`); libs-zig-pixi has no v0.6.1 record yet, so CI's
+  `vendor` job is the second computation.
+- No package changes: the canonicalizer and the Mach-O check are the same
+  bytes, and the llvm-zig cache key (which hashes
+  `tools/canonicalize-conda/` only) stays the same.
+- Main before this: f5eb420 (merges c7dd055 core v0.6.0, f5eb420
+  llvm-zig cache); all feature branches and worktrees removed; run
+  51598846408 (six targets, main) is filling the llvm-zig cache.
 
 ## 2026-12-21 (later) — llvm-zig cached in CI (decision 4a, branch feat/llvm-cache); shims on core waiting
 

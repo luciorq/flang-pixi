@@ -37,7 +37,7 @@ the 2026-12-04 version is in git history (9a70481).
   flang's source-path backport and prefix maps (2026-12-07), a fixed
   `source_date_epoch` per release in `scripts/build-alignment.json` (set
   for the next release, not the commit time), the canonicalizer from
-  the vendored zig-toolchain-core (`vendor/`, v0.6.0 since 2026-12-21)
+  the vendored zig-toolchain-core (`vendor/`, v0.6.1 since 2026-12-24)
   on every package, Linux builds under `setarch "$(uname -m)" -R` (ASLR off: zig 0.17.1's x86_64 codegen
   can depend on addresses; decision 30a) and no `.pyc` in any package
   (decision 33a). Local builds use `git archive <commit>`, never a tar of

@@ -62,7 +62,8 @@ runs:
     # llvm-zig cache (decision 4a, docs/08 "llvm-zig cache"). The key is a
     # hash of every input that can change llvm-zig's bytes: its recipe
     # directory, pixi.toml/pixi.lock (rattler-build, python), this action
-    # (the build command), the vendored canonicalizer, the release epoch,
+    # (the build command), the vendored core's src/ (the build-time zig
+    # shim imports it) and canonicalizer, the release epoch,
     # the target and build platform, and for a cross build the native
     # llvm-zig it takes its tools from. Runner images are not in the key:
     # the builds are reproducible across hosts (the omega byte gate).
@@ -78,7 +79,7 @@ runs:
         [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "::error::no epoch"; exit 1; }
         list="$RUNNER_TEMP/llvm-cache-inputs.txt"
         {
-          find packages/llvm-zig/recipe vendor/zig-toolchain-core/tools/canonicalize-conda -type f
+          find packages/llvm-zig/recipe vendor/zig-toolchain-core/src vendor/zig-toolchain-core/tools/canonicalize-conda -type f
           printf '%s\n' pixi.toml pixi.lock .github/actions/stage/action.yml
         } | LC_ALL=C sort | while IFS= read -r f; do
           printf '%s  %s\n' "$(sha256sum < "$f" | cut -c1-64)" "$f"

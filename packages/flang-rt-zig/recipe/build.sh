@@ -17,16 +17,15 @@ mkdir -p "${ZIG_GLOBAL_CACHE_DIR}"
 
 # --- upstream zig (zig_source == upstream; docs/19 §6a) ----------------------
 # The ziglang.org archive is unpacked into $SRC_DIR/zig-upstream (recipe
-# source list). Shims in place of conda's wrappers (docs/16 D3), with the
-# defaults those inject: -mcpu=baseline unless the caller gives -mcpu=/-march=,
-# and -target $ZIG_SHIM_TARGET unless the caller gives a target, and always
-# -fno-sanitize=undefined first (zig cc's UBSan traps in unoptimized
-# compiles would leave __ubsan_* references in our static archives; rzig and
-# libs-zig-pixi's zig-toolchain pass the same default). On macOS a
-# conda-form target (*-apple-darwin*, what CMAKE_*_COMPILER_TARGET carries for
-# compiler-rt) is rewritten to $ZIG_SHIM_TARGET, the zig form that keeps the
-# deployment floor (docs/16 D4; plain zig targets the build host, D2). One
-# silent flag drop of conda's (D5) is kept: --exclude-libs, see the case below.
+# source list). Shims in place of conda's wrappers (docs/16 D3): one
+# multi-call Zig program on every platform (decision 5a, 2026-12-24),
+# zig-shim.zig, built here with this zig and the vendored
+# zig-toolchain-core (recipe source zig-toolchain-core/, module `ztc`) and
+# copied as zig-cc, zig-c++, zig-ar, zig-ranlib and zig-libtool. Its header
+# lists what it adds (the defaults conda's wrappers inject, the
+# reproducibility flags, the macOS target rewrite, the --exclude-libs drop);
+# for a query on a glibc-floored target it takes core's target (M-21) and
+# adds no link flags (ZT-176). Nothing of it ships.
 if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
   ZIG="${SRC_DIR}/zig-upstream/zig"
   [[ -x "${ZIG}" ]] || { echo "ERROR: upstream zig not unpacked at ${ZIG}" >&2; exit 1; }
@@ -35,99 +34,20 @@ if [[ "${ZIG_SOURCE:-conda}" == upstream ]]; then
     osx-64)    export ZIG_SHIM_TARGET="x86_64-macos.${MACOSX_DEPLOYMENT_TARGET:-11.0}-none" ;;
   esac  # linux: set with ZIG_LINUX_ABI_TARGET below
   _shims="${SRC_DIR}/zig-shims"; mkdir -p "${_shims}"
-  for _t in cc c++; do
-    cat > "${_shims}/zig-${_t}" <<SHIM
-#!/usr/bin/env bash
-# flang-rt-zig: upstream zig ${_t} shim (docs/19 §6a.3 B)
-cpu=-mcpu=baseline; tgt=; nxt=; lld=; dylib=; drop=0; link=x; args=()
-for a in "\$@"; do
-  if (( drop > 0 )); then drop=\$((drop - 1)); continue; fi
-  if [[ -n "\$nxt" ]]; then
-    nxt=; [[ "\$a" == *-apple-darwin* && -n "\${ZIG_SHIM_TARGET:-}" ]] && a="\$ZIG_SHIM_TARGET"
-    args+=("\$a"); continue
-  fi
-  case "\$a" in
-    -mcpu=*|-march=*) cpu= ;;
-    -fuse-ld=lld) lld=x ;;
-    -dynamiclib|-shared) dylib=x ;;
-    -c|-S|-E|-M|-MM|-fsyntax-only) link= ;;
-    # --exclude-libs ALL (MLIR's runtime libs, Linux): zig rejects it; conda's
-    # zig dropped it (llvm-zig 0 exports ~2,300 LLVM symbols from them), so
-    # drop it here too, in all three spellings CMake emits.
-    -Wl,--exclude-libs,*|-Wl,-exclude-libs,*) continue ;;
-    --exclude-libs|-exclude-libs)
-      [[ "\${args[-1]:-}" == -Xlinker ]] && unset 'args[-1]'; drop=2; continue ;;
-    -target) tgt=x; nxt=x ;;
-    --target=*-apple-darwin*|-target=*-apple-darwin*)
-      tgt=x; [[ -n "\${ZIG_SHIM_TARGET:-}" ]] && a="--target=\$ZIG_SHIM_TARGET" ;;
-    --target=*|-target=*) tgt=x ;;
+  "${ZIG}" build-exe -O ReleaseSafe --dep ztc "-Mroot=${RECIPE_DIR}/zig-shim.zig" \
+    "-Mztc=${SRC_DIR}/zig-toolchain-core/src/root.zig" -femit-bin="${_shims}/zig-shim"
+  for _t in cc c++ ar ranlib libtool; do cp "${_shims}/zig-shim" "${_shims}/zig-${_t}"; done
+  # What the shim reads besides ZIG_SHIM_TARGET, ZIG and the build dirs:
+  # the name SRC_DIR maps to, the platform, and the macOS SDK version to
+  # pin (the deployment floor).
+  export ZIG_SHIM_PKG=flang-rt-zig target_platform
+  case "${target_platform}" in
+    osx-*) export ZIG_SHIM_SDK_VERSION="${MACOSX_DEPLOYMENT_TARGET:-11.0}" ;;
   esac
-  args+=("\$a")
-done
-# -fuse-ld=lld on a macOS dylib link: ld64.lld, as conda's zig does (D7);
-# upstream zig ignores the flag and its linker exports ___dso_handle.
-if [[ -n "\$lld" && -n "\$dylib" && "\${ZIG_SHIM_TARGET:-}" == *-macos.* ]]; then
-  exec "${_shims}/zig-ld64-dylib" "\${args[@]}"
-fi
-pre=(-fno-sanitize=undefined)
-# Reproducible builds (docs/10 2026-12-07): the build directories, which
-# differ per build, are mapped to fixed paths in __FILE__ and debug info.
-pre+=(-ffile-prefix-map=${SRC_DIR}=/usr/src/flang-rt-zig -ffile-prefix-map=${PREFIX}=/opt/prefix -ffile-prefix-map=${BUILD_PREFIX}=/opt/build-prefix)
-# Linux link lines: zig compiles glibc's start files itself, outside these
-# flags, and their debug info records the build directory (llvm-zig's
-# libexec utilities carried it, docs/10 2026-12-07); drop debug info at link.
-[[ -n "\$link" && "${target_platform}" == linux-* ]] && pre+=(-Wl,--strip-debug)
-# macOS link lines: zig's Mach-O UUID hashes the debug map (N_OSO, the input
-# objects' absolute paths), so it followed the build directory even though
-# the binaries are stripped later (omicron vs CI, 2026-12-08). -S: no debug map.
-[[ -n "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Wl,-S)
-# macOS compile lines: CMake passes -isysroot <host SDK> on Apple hosts, and
-# clang then writes the host SDK's version into every object's
-# LC_BUILD_VERSION (26.4 on omicron, 15.5 on the CI runner: the static
-# libraries differed, 2026-12-08). Pin it to the deployment target.
-[[ -z "\$link" && "${target_platform}" == osx-* ]] && pre+=(-Xclang -target-sdk-version=${MACOSX_DEPLOYMENT_TARGET:-11.0})
-[[ -n "\$cpu" ]] && pre+=("\$cpu")
-[[ -z "\$tgt" && -n "\${ZIG_SHIM_TARGET:-}" ]] && pre+=(-target "\$ZIG_SHIM_TARGET")
-exec "${ZIG}" ${_t} "\${pre[@]}" "\${args[@]}"
-SHIM
-  done
   # macOS dylib links that ask for lld (libomp, docs/16 §3d): zig-ld64-dylib.sh.
   install -m 755 "${RECIPE_DIR}/zig-ld64-dylib.sh" "${_shims}/zig-ld64-dylib"
   [[ -x "${BUILD_PREFIX}/bin/ld64.lld" ]] && export ZIG_LD64_LLD="${BUILD_PREFIX}/bin/ld64.lld"
   export ZIG_SHIM_DIR="${_shims}"
-  # Deterministic archives (docs/10 2026-12-08): LLVM's ar / ranlib default
-  # to real timestamps and uids on Darwin (omicron's and the CI runner's .a
-  # files differed in the member headers); D / -D everywhere (the default
-  # elsewhere anyway). ar's first argument is its operation-and-modifier word.
-  cat > "${_shims}/zig-ar" <<SHIM
-#!/bin/sh
-case "\$1" in -*|*U*|"") exec "${ZIG}" ar "\$@" ;; esac
-op="\$1"; shift
-exec "${ZIG}" ar "\${op}D" "\$@"
-SHIM
-  printf '#!/bin/sh\nexec "%s" ranlib -D "$@"\n' "${ZIG}" > "${_shims}/zig-ranlib"
-  # Apple hosts: LLVM's CMake (UseLibtool.cmake, Apple host AND target) makes
-  # static libraries with `xcrun libtool -static`, not CMAKE_AR, and Apple's
-  # libtool writes the real time and uid into every member header (omicron's
-  # and the CI runner's .a files differed, 2026-12-08). This stand-in (given
-  # as CMAKE_LIBTOOL on osx) runs zig ar in deterministic Darwin format.
-  cat > "${_shims}/zig-libtool" <<SHIM
-#!/usr/bin/env bash
-out=; objs=()
-while ((\$#)); do
-  case "\$1" in
-    -static|-no_warning_for_no_symbols) ;;
-    -V) echo "flang-pixi zig-libtool (zig ar, deterministic)"; exit 0 ;;
-    -o) shift; out="\$1" ;;
-    *) objs+=("\$1") ;;
-  esac
-  shift
-done
-[[ -n "\$out" ]] || { echo "zig-libtool: no -o" >&2; exit 1; }
-rm -f "\$out"
-exec "${ZIG}" ar qcsD --format=darwin "\$out" "\${objs[@]}"
-SHIM
-  chmod +x "${_shims}"/zig-*
   export ZIG ZIG_CC="${_shims}/zig-cc" ZIG_CXX="${_shims}/zig-c++" ZIG_ASM="${_shims}/zig-cc" \
          ZIG_AR="${_shims}/zig-ar" ZIG_RANLIB="${_shims}/zig-ranlib"
   echo "upstream zig: $("${ZIG}" version) at ${ZIG}"

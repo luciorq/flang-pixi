@@ -215,17 +215,15 @@ Mach-O relocatability check (`tools/check-macho-relocatable/`). The rules:
   never worked around in this repository's recipes, wrappers or scripts
   (decision 45a, 2026-12-19).
 
-Core is vendored (v0.6.0 on 2026-12-21, v0.6.1 on 2026-12-24), but the compiler shims do not use
-it yet. Today the build-time compiler shims classify arguments themselves: the unix shim that each recipe's `build.sh` writes
-out gives query-only calls (`-v`, `-###`, `-dumpmachine`, ...) the
-glibc-floored linux target and, because it treats any call without
-`-c`/`-E`/`-S` as a link, `-Wl,--strip-debug`; `zig-shim.zig`, the
-Windows shim, has its own copy of the target logic. At the next zig
-bump `zig-shim.zig` becomes the one shim on every platform, compiled from
-source at build time (no shim binary ships), and takes this
-classification from core (`query_words` for the target, its query
-handling for the strip flag); the unix bash shims go away (decisions
-46a, 5a 2026-12-24; docs/10 "Next actions" 8).
+Core is vendored (v0.6.0 on 2026-12-21, v0.6.1 on 2026-12-24). The
+compiler shim is one Zig program on every platform, `zig-shim.zig`
+(decision 5a), compiled from source at build time with the vendored core
+(recipe source `zig-toolchain-core/src`, module `ztc`) and copied as
+zig-cc, zig-c++, zig-ar, zig-ranlib, zig-libtool (and zig-rc on
+Windows); no shim binary ships. It takes the query classification from
+core: a query-only call (`-v`, `-###`, `-dumpmachine`, `-print-*`, no
+input) gets no link flags and, for the shim's own target, no glibc floor
+(decisions 46a, 5a; docs/10 entry 2026-12-25).
 
 ## Relationship to conda-forge
 

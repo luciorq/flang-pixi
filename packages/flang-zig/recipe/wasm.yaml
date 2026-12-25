@@ -36,9 +36,18 @@ source:
       url: https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
       sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
       target_directory: zig-upstream
+  # zig-toolchain-core's sources (vendor/, a tree-hash-checked copy of a
+  # signed tag) for the build-time zig shim: zig-shim.zig imports them as
+  # module `ztc` (decision 5a, 2026-12-24). Not shipped.
+  - path: ../../../vendor/zig-toolchain-core/src
+    target_directory: zig-toolchain-core/src
 
 build:
-  number: 0
+  # 1 (next release, branch feat/zig-shim-core): one Zig shim on every
+  #    platform, compiled at build time with the vendored zig-toolchain-core
+  #    (decision 5a, 2026-12-24; zig-shim.zig): queries lose the glibc floor
+  #    and the link flags (M-21, ZT-176). Payload expected unchanged.
+  number: 1
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
   # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,

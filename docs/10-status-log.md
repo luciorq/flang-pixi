@@ -143,17 +143,79 @@ switches to this release.
    identical. To do after the merge: one six-target dispatch on `main`
    fills the cache for every branch; one `rebuild_llvm` run later checks
    that a rebuild still matches.
-8. **Shims on core (decisions 45a, 46a, 5a).** Core is vendored (v0.6.0
-   entry 2026-12-21, v0.6.1 entry 2026-12-24). The shims do not call it yet: query-only calls
-   (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`) would still
-   get the glibc-floored target and `-Wl,--strip-debug` (rule group M-21,
-   ZT-176; no build has hit either). **Decided 5a (user 2026-12-24):** one
-   Zig shim (`zig-shim.zig`), compiled from source at build time on every
-   platform, takes its target and query/link logic from core
-   (`ztc.query_words`) and replaces the unix bash heredoc shims. No shim
-   binary ships; only the source travels in `info/recipe`. Done at the
-   next zig bump (which rebuilds all four packages anyway), byte-gated.
-   Not a toolchain package (5b/5c not chosen).
+8. **Shims on core (decisions 45a, 46a, 5a): implemented** on branch
+   `feat/zig-shim-core` (entry 2026-12-25) as the next release (lld 4 /
+   flang 6 / flang-rt 9 / llvm-openmp 9 / wasm 1). omega linux-64 cold
+   chain done: payload identical to main's CI build in all seven
+   packages. Left: the six-target CI run of the pushed branch (its
+   linux-64 must equal omega's sha256s), then publish, alone or with the
+   zig bump (user's call).
+
+## 2026-12-25 — decision 5a implemented (branch feat/zig-shim-core): one Zig shim from core
+
+User away (2026-12-24: "implement everything in your backlog ... ready to
+publish when I am back"), so 5a is built now, on its own branch, as the
+next release (lld-zig 4 / flang-zig 6 / flang-rt-zig 9 / llvm-openmp 9 /
+flang-zig-wasm32/64 1, llvm-zig 4 build-only; `next_release` in
+scripts/build-alignment.json). It can ship alone or wait for the zig bump.
+- `zig-shim.zig` (byte-identical in the four recipe dirs) is now the shim
+  on every platform: cc, c++, ar, ranlib, libtool and (Windows) rc. Built
+  by `build.sh` / `build.bat` with the upstream zig and the vendored core
+  (`--dep ztc -Mroot=zig-shim.zig -Mztc=<core>/src/root.zig`), copied
+  once per tool into `$SRC_DIR/zig-shims` (unix) or next to zig.exe
+  (Windows); the paths CMake sees are the old ones. The bash heredoc
+  shims are gone. Core's `src/` reaches the build as a recipe `path:`
+  source (`zig-toolchain-core/src`, not shipped), and the llvm-zig cache
+  key now hashes `vendor/zig-toolchain-core/src/` too.
+- From core: `query_words.isQuery` and `query_words.target`. A query
+  (`-dumpversion`, `-dumpmachine`, `-v`, `-###`, `-print-*`, no input) is
+  not a link (no `-Wl,--strip-debug`, `-Wl,-S` or `-s`: ZT-176), and the
+  shim's own target loses the glibc floor on it (M-21). CMake passes its
+  own floored `--target` on linux (CMAKE_*_COMPILER_TARGET), which the
+  shim leaves alone, as before.
+- Everything else as the earlier shims did it, in their word order (unix
+  order on linux/macOS, the Windows shim's on Windows): `-fno-sanitize=
+  undefined`, `-mcpu=baseline`, the three `-ffile-prefix-map`s
+  (`ZIG_SHIM_PKG` names the `/usr/src/<pkg>` side on unix, as the
+  heredocs hard-coded it; Windows keeps `PKG_NAME`), the macOS darwin
+  target rewrite, `-target-sdk-version` (`ZIG_SHIM_SDK_VERSION`, set from
+  MACOSX_DEPLOYMENT_TARGET by build.sh, as the heredoc baked it), the
+  ld64-dylib hand-off, the Windows `-s` / `-object-file-name`, and the
+  `--exclude-libs` drop (not on Windows, where the old shim passed it).
+  ar gets `D` and ranlib `-D` on Windows too now (llvm-ar's default
+  there already; unix unchanged).
+- Argv check (gamma, zig 0.17.1, a fake zig that prints its words): the
+  old shims (main's build.sh heredoc for each of the four recipes, main's
+  `zig-shim.zig`) against the new one, 92 calls per unix platform and 86
+  per Windows platform. Linux and macOS: identical except the 16 query
+  calls. Windows: identical except the queries (no `-s`), ar/ranlib's
+  `D`, and the darwin rewrite (never reached on Windows). Repeated
+  natively on delta's win2025 VM (2026-12-25 01:13-01:18Z, golden after):
+  the shim builds with build.bat's exact `--dep ztc` line, the same 25 of
+  86 calls differ for the same reasons, and beside the real zig a
+  compile, `zig-ar qc`, `zig-ranlib`, a link and a run work (the child's
+  exit code 3 comes back; `-dumpmachine` exit 0).
+- **linux-64 cold chain on omega** (2026-12-25 00:38-02:41Z, rb-stage,
+  CPUs 48-103 beside libs' and just-works' builds, tree = this branch's
+  working copy; recipe files checked equal to the branch afterwards):
+  llvm-zig 39 min, lld 7, flang 27, flang-rt 10, wasm 40. Each package
+  against main's CI build (run 51598846408, f5eb420) member by member:
+  the payload (`pkg-*.tar.zst`) is identical in all seven (llvm-zig 6636
+  members, flang-zig 450, flang-rt-zig 66, llvm-openmp 6, lld-zig 6,
+  wasm32/64 4 each); only `info/index.json` and the `info/recipe/` copies
+  differ. So on linux-64 the shim change moves no byte of the payload.
+  omega's files (the release gate's independent build; kept in
+  omega:~/flang-pixi-scratch/shim5a/src/channel/linux-64 until the
+  release): lld-zig 4 d4ac1630…, flang-zig 6 881d41c2…, flang-rt-zig 9
+  7504540a…, llvm-openmp 9 e8d79d16…, flang-zig-wasm32 1 4e264c09…,
+  flang-zig-wasm64 1 a25f01f7…, llvm-zig 4 a4fd97b5….
+  The commit only adds docs on top of that tree, so CI's linux-64 build
+  of the pushed branch must give these same sha256s.
+- Real zig on the queries (x86_64): with the floor and the strip flag,
+  `-dumpmachine` / `-print-target-triple` print
+  `x86_64-unknown-linux-gnu.2.17` and exit 1; without, the triple without
+  `.2.17` and exit 0. Paths (`-print-file-name=`, `-print-resource-dir`)
+  are the same either way.
 
 ## 2026-12-24 (later) — decision 5a: one Zig shim on every platform, at the next zig bump
 

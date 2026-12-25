@@ -44,7 +44,7 @@ context:
   # lld-zig build the macOS libomp link uses (ld64.lld via zig-ld64-dylib.sh);
   # keep equal to flang-zig's `lld_build`. Explicit since flang-zig stopped
   # run-depending on lld-zig on macOS (decision 21a, 2026-12-15).
-  lld_build: "3"
+  lld_build: "4"
 
 recipe:
   name: flang-rt-zig-split
@@ -105,6 +105,11 @@ source:
       url: https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip
       sha256: 4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15
       target_directory: zig-upstream
+  # zig-toolchain-core's sources (vendor/, a tree-hash-checked copy of a
+  # signed tag) for the build-time zig shim: zig-shim.zig imports them as
+  # module `ztc` (decision 5a, 2026-12-24). Not shipped.
+  - path: ../../../vendor/zig-toolchain-core/src
+    target_directory: zig-toolchain-core/src
 
 build:
   # 1: rebuilt against the X86;AArch64 llvm-zig (2026-08-27). The build-string
@@ -212,7 +217,11 @@ build:
   #    that is dlclosed leaves the runtime's __cxa_atexit entries behind and
   #    exit() crashes (CRAN tweedie, docs/12 §8). llvm-openmp is rebuilt
   #    with its static destructors kept (OMP_CXXFLAGS).
-  number: 8
+  # 9 (next release, branch feat/zig-shim-core): one Zig shim on every
+  #    platform, compiled at build time with the vendored zig-toolchain-core
+  #    (decision 5a, 2026-12-24; zig-shim.zig): queries lose the glibc floor
+  #    and the link flags (M-21, ZT-176). Payload expected unchanged. llvm-openmp 9 too.
+  number: 9
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
   # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,

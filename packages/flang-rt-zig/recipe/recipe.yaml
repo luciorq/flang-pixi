@@ -220,7 +220,10 @@ build:
   # 9 (next release, branch feat/zig-shim-core): one Zig shim on every
   #    platform, compiled at build time with the vendored zig-toolchain-core
   #    (decision 5a, 2026-12-24; zig-shim.zig): queries lose the glibc floor
-  #    and the link flags (M-21, ZT-176). Payload expected unchanged. llvm-openmp 9 too.
+  #    and the link flags (M-21, ZT-176). llvm-openmp 9 too. macOS also
+  #    ships compiler-rt's builtins, lib/clang/23/lib/darwin/libclang_rt.osx.a
+  #    (complex division links with `flang`; docs/10 2026-12-25 (later));
+  #    the other payloads are unchanged.
   number: 9
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
@@ -517,6 +520,11 @@ outputs:
               # the test that caught the osx-arm64 23.1.1 breakage (docs/10).
               - flang modules.f90 -o modules
               - ./modules
+              # Complex division links compiler-rt's ___divdc3 / ___divsc3
+              # (not in Apple's arm64 libSystem): libclang_rt.osx.a in the
+              # resource dir (docs/10 2026-12-25).
+              - flang complex_div.f90 -o complex_div
+              - ./complex_div
               # OpenMP: directives → libomp, and the omp_lib module we ship.
               - test -f "$(dirname "$(find "${PREFIX}/lib/clang" -name omp_lib.mod | head -1)")/omp_lib_kinds.mod"
               - flang -fopenmp omp_directives.f90 -o omp_directives
@@ -534,6 +542,8 @@ outputs:
               - hello.exe
               - flang.exe modules.f90 -o modules.exe
               - modules.exe
+              - flang.exe complex_div.f90 -o complex_div.exe
+              - complex_div.exe
               - flang.exe -fopenmp omp_directives.f90 -o omp_directives.exe
               - set OMP_NUM_THREADS=2
               - omp_directives.exe
@@ -554,6 +564,7 @@ outputs:
           recipe:
             - hello.f90
             - modules.f90
+            - complex_div.f90
             - omp_directives.f90
             - omp_lib_use.f90
             - omp_many_args.f90

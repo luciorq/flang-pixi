@@ -281,6 +281,27 @@ if [[ "${target_platform}" == osx-* ]]; then
   CMAKE_EXTRA+=("-DCMAKE_INSTALL_RPATH=@loader_path/../lib")
   # deterministic static libraries on Apple hosts (zig-libtool above)
   [[ -x "${ZIG_SHIM_DIR:-}/zig-libtool" ]] && CMAKE_EXTRA+=("-DCMAKE_LIBTOOL=${ZIG_SHIM_DIR}/zig-libtool")
+  # compiler-rt's macOS builtins, libclang_rt.osx.a (docs/10 2026-12-25).
+  # Apple's arm64 libSystem has no ___divdc3 / ___divsc3 (complex division),
+  # so `flang z.f90` with a complex divide failed to link on osx-arm64; the
+  # driver links <resource dir>/lib/darwin/libclang_rt.osx.a when it exists
+  # (checked: it then links and prints the right quotient), and nothing
+  # built it: compiler-rt tests each Darwin arch by compiling with -v and
+  # rejects output that matches "unknown .*option", and zig's cc1 triple
+  # (arm64-apple-macosx11.0.0-unknown) plus a later "...option" word in the
+  # same line matched, so "OSX supported builtin arches" came out empty.
+  # Name the arch (darwin_test_archs keeps a set value), skip the kext
+  # variant, and lipo with llvm-zig's llvm-lipo instead of Apple's lipo.
+  case "${target_platform}" in osx-arm64) _crt_arch=arm64 ;; *) _crt_arch=x86_64 ;; esac
+  _lipo="${BUILD_PREFIX}/bin/llvm-lipo"; [[ -x "${_lipo}" ]] || _lipo="${PREFIX}/bin/llvm-lipo"
+  [[ -x "${_lipo}" ]] || { echo "ERROR: no llvm-lipo (llvm-zig) for compiler-rt's builtins" >&2; exit 1; }
+  CMAKE_EXTRA+=("-DDARWIN_osx_BUILTIN_ARCHS=${_crt_arch}" "-DDARWIN_osx_SKIP_CC_KEXT=ON" "-DCMAKE_LIPO=${_lipo}")
+  # Without the Apple SME ABI routines (aarch64/arm_apple_sme_abi.s, for
+  # code in SME streaming mode, which flang never emits): compiler-rt
+  # assembles that file with -march=armv8a+sme, and zig cc reads -march as
+  # a CPU name ("error: unknown CPU: 'armv8a'", omicron 2026-12-25). macOS
+  # arm64 only; linux-aarch64's builtins keep their configuration.
+  [[ "${target_platform}" == osx-arm64 ]] && CMAKE_EXTRA+=("-DCOMPILER_RT_HAS_AARCH64_SME=OFF")
   # macOS fd-limit fix — see llvm-zig/flang-zig build.sh.
   ulimit -n 65536 2>/dev/null || ulimit -n 10240 2>/dev/null || ulimit -n 4096 2>/dev/null || true
 fi
@@ -588,6 +609,13 @@ if [[ -d "${crt_src_darwin}" ]]; then
   mkdir -p "${crt_dst_darwin}"
   cp -f "${crt_src_darwin}"/* "${crt_dst_darwin}/"
   echo "compiler-rt builtins relocated to: ${crt_dst_darwin}"
+fi
+# ... and it must be there: without it a `flang` link with complex division
+# fails on osx-arm64 (___divdc3; see the DARWIN_osx_BUILTIN_ARCHS note above).
+if [[ "${target_platform}" == osx-* ]]; then
+  test -f "${PREFIX}/lib/clang/${MAJOR_VER}/lib/darwin/libclang_rt.osx.a" || {
+    echo "ERROR: compiler-rt's libclang_rt.osx.a was not built (docs/10 2026-12-25)" >&2
+    find "${PREFIX}/lib" -name 'libclang_rt*' >&2; exit 1; }
 fi
 
 # --- strip shared libraries ---------------------------------------------

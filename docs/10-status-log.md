@@ -127,13 +127,17 @@ switches to this release.
 4. ~~Native validation of the published release~~ done: `test.yml`
    against universe, run 50106334726, the `_5` set green on six runners
    (2026-12-17). The weekly schedule (Mondays 06:17Z) keeps it running.
-5. **osx-arm64 parity vs CRAN's experimental flang 23** (never done;
-   needs omicron).
-6. Hygiene: `docs/11-r-integration.md` (old duplicate of
-   `docs/11-r-zig-integration.md`, not in the index), `test.yml`'s OpenMP
-   step name ("against conda-forge libomp"), `stage-release.sh` reads the
-   hosts' `projects/flang-pixi` checkouts; `docs/12` drafts stay unfiled
-   by decision (user 2026-12-21: no upstream report, docs/12 §8 included).
+5. ~~osx-arm64 parity vs CRAN's experimental flang 23~~ done
+   2026-12-25 (entry 2026-12-25 (later)): CRAN's 23.1.1 and ours agree
+   on output, modules, objects and runtime API; both lacked macOS
+   compiler-rt builtins (complex division link), fixed in flang-rt-zig 9.
+6. ~~Hygiene~~ done 2026-12-24 (branch `chore/hygiene`):
+   `docs/11-r-integration.md` deleted (old duplicate of
+   `docs/11-r-zig-integration.md`, in no index); `test.yml`'s OpenMP step
+   already names the channel's llvm-openmp; `stage-release.sh` takes the
+   macOS and Windows channels from `STAGE_OSX_SRC` / `STAGE_WIN_SRC`
+   (defaults unchanged, empty skips). `docs/12` drafts stay unfiled by
+   decision (user 2026-12-21: no upstream report, docs/12 §8 included).
 7. **osx-64 llvm-zig is near the 6-hour job limit** (macos-26-intel,
    3h15m-5h17m, cancelled at 6h twice; runner spread, llvm-zig is
    byte-identical across the runs). Decision 4a (2026-12-21): llvm-zig is
@@ -145,11 +149,99 @@ switches to this release.
    that a rebuild still matches.
 8. **Shims on core (decisions 45a, 46a, 5a): implemented** on branch
    `feat/zig-shim-core` (entry 2026-12-25) as the next release (lld 4 /
-   flang 6 / flang-rt 9 / llvm-openmp 9 / wasm 1). omega linux-64 cold
-   chain done: payload identical to main's CI build in all seven
-   packages. Left: the six-target CI run of the pushed branch (its
+   flang 6 / flang-rt 9 / llvm-openmp 9 / wasm 1), plus macOS
+   compiler-rt builtins in flang-rt-zig 9 (entry 2026-12-25 (later)).
+   omega linux-64 cold chain done: payload identical to main's CI build
+   in all seven packages. Left: the six-target CI run of the pushed branch (its
    linux-64 must equal omega's sha256s), then publish, alone or with the
    zig bump (user's call).
+
+## 2026-12-25 (later) — osx-arm64 parity vs CRAN's flang 23.1.1; macOS compiler-rt builtins fixed
+
+**Parity (Next actions 5, never done before).** CRAN's experimental flang
+for arm64 macOS is now 23.1.1 (`flang-23.1.1-darwin22.6.0.tar.xz` from
+mac.r-project.org/tools, sha256 d622136b9c0c2030986cc786edd673ae5a52acdd25e5123d12c9edca5f84016d).
+Run on omicron (macOS 26.4, SDK 26.4) in ~/rz/flang-parity with
+`tests/cran-parity/parity.sh`, against the published flang-zig 5 /
+flang-rt-zig 8 (zig_305a1c2). CRAN's tarball expects /opt/R/flang-23:
+its bin/flang-23 is a launcher that execs the real driver by absolute
+path and adds `-fintrinsic-modules-path <root>/lib/clang/23/finclude/flang/<arch>-<os>`
+(the same fix as our flang.cfg: the driver's own triple carries the
+host's macOS version), and its dylibs name /opt/R/flang-23/lib; the
+script calls the real driver with that flag and
+DYLD_FALLBACK_LIBRARY_PATH (with DYLD_LIBRARY_PATH, CRAN's libc++ went in
+front of the system one and our flang-23 aborted with std::bad_cast: a
+test-setup effect, ours loads libSystem only).
+- Smoke programs (hello, fold, modules) and a numeric kernel (matmul,
+  intrinsics, complex arithmetic, Bessel, gamma/erf, norm2, list-directed
+  output of denormals, -0 and huge) at -O0, -O2 and -O3: identical output
+  from both compilers at each level.
+- ABI probe (tests/abi, C half by zig cc): passes with both.
+- Module files: `mod_a.mod` is byte-identical (`!mod$ v1 sum:8a8b458ba7a37e52`);
+  a module compiled by either compiler is used by a program compiled by
+  the other, all four pairs run and agree. The intrinsic modules
+  (iso_fortran_env, iso_c_binding, ieee_arithmetic, __fortran_builtins,
+  __fortran_type_info, omp_lib) are byte-identical.
+- Objects across runtimes: an object from either compiler linked by the
+  other's driver and runtime gives the same output (4/4 for two
+  programs).
+- Runtime archive: the same `_Fortran*` entry points; CRAN's
+  libflang_rt.runtime.a also exports ~16,700 C++ library symbols that
+  ours keeps hidden (docs/16 §3d). Objects minos 11.0 (CRAN: one at 13.0).
+  CRAN also ships libflang_rt.runtime.0.dylib, which its driver prefers.
+- **Both fail the same link:** a program with a run-time complex
+  division (`(1d0,2d0)/a`) stops with `___divdc3` undefined, with CRAN's
+  flang and with ours. Apple's arm64 libSystem has no ___divdc3 /
+  ___divsc3; clang-family drivers link `<resource dir>/lib/darwin/libclang_rt.osx.a`
+  for it, and neither distribution ships one. R packages are not
+  affected (R links shared objects with the C compiler: Apple clang on
+  CRAN, zig cc with its own compiler_rt in r-zig-pixi), only links done
+  by the flang driver itself. Consistent with r-zig's just-works run the
+  same night (omicron, 152 R packages with flang-zig 5 / flang-rt-zig 8):
+  151 built and load, the one failure is V8 (no v8.h), and no build log
+  has ___divdc3, ___muldc3, an undefined symbol or a flang error.
+
+**Fix, flang-rt-zig 9 (macOS).** flang-rt-zig's build already relocated
+compiler-rt's Darwin builtins into the resource dir (2026-09 block in
+build.sh), but there were none to relocate: the CI log says "OSX
+supported builtin arches:" (empty) and "Not generating lipo target for
+clang_rt.osx because no input libraries exist". compiler-rt's
+`darwin_test_archs` for the builtins compiles a test with `-v` and treats
+any output matching CMake's flag-failure patterns as a failure; zig's cc1
+line (`-triple arm64-apple-macosx11.0.0-unknown` and later words with
+"option") matches `unknown .*option`, so arm64 was dropped (reproduced
+on gamma with zig 0.17.1). build.sh now sets, on osx only,
+`DARWIN_osx_BUILTIN_ARCHS=<arm64|x86_64>` (darwin_test_archs keeps a set
+value), `DARWIN_osx_SKIP_CC_KEXT=ON`, `CMAKE_LIPO=<llvm-zig's llvm-lipo>`,
+and on osx-arm64 `COMPILER_RT_HAS_AARCH64_SME=OFF`: the Apple SME ABI
+routines (arm_apple_sme_abi.s, for SME streaming-mode code, which flang
+does not emit) are assembled with `-march=armv8a+sme`, which zig cc reads
+as a CPU name ("unknown CPU: 'armv8a'", omicron try 2). A check after the
+relocation fails the build when libclang_rt.osx.a is missing.
+- omicron, osx-arm64, mac-stage.sh with main's CI llvm-zig 3 / lld 3 /
+  flang 5 (lld_build set to 3 in that test tree only), 2026-12-25
+  04:08-04:13Z: built; libclang_rt.osx.a is a one-arch (arm64) fat
+  archive of 276 objects, all minos 11.0, defining ___divdc3, ___divsc3,
+  ___muldc3; libflang_rt.runtime.a unchanged in size (7,958,872 bytes).
+  The flang driver links it with no flag (checked first with a stand-in
+  archive): `(1+2i)/(1+3i)` = (0.7,-0.1).
+- New test `complex_div.f90` (tests/, so CI's smoke runs it on six
+  subdirs; and flang-rt-zig's recipe test on every native build): passed
+  in the omicron build's recipe test. It passes with the published
+  packages on linux-64 too (gamma, pixi exec). Until flang-rt-zig 9 is
+  published, test.yml's weekly run against universe will fail it on
+  osx-arm64: merge this branch with the release.
+- osx-64 builds the same block with x86_64 (not run locally: iota was
+  busy); CI is its first build.
+- linux-64 rebuilt on omega with this tree (flang-rt-zig only, 04:18-04:22Z,
+  same channel as the 5a chain): against main's CI build the payload is
+  identical except the new test file `etc/conda/test-files/flang-rt-zig/1/complex_div.f90`;
+  llvm-openmp's payload is identical; the recipe test ran complex_div
+  (OK). New release-gate references for this tree: flang-rt-zig 9
+  36235ecf477f1bd3fecc235526b73ba67a48c1f9e497fefe0fccbd739df11029,
+  llvm-openmp 9 03c35a7f8c7898df9e918b85f512da0e3833c9826d0cd033fc7c183019489e28
+  (they replace the 5a entry's 7504540a… / e8d79d16…; the other five
+  packages' sha256s there stand: their recipes did not change).
 
 ## 2026-12-25 — decision 5a implemented (branch feat/zig-shim-core): one Zig shim from core
 

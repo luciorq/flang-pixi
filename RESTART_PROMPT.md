@@ -295,13 +295,14 @@ The live list is docs/10 "Next actions"; in short:
 
 1. Retain clean-up after r-zig-pixi's wave 19 ships on `_5` (drop `_3`
    with lld 2; prune only on the user's word; `_4` already pruned).
-2. Delete `feat/flang-wasm` on origin (user).
+2. *(done: origin has only `main`, 2026-12-24)*
 3. Next zig bump → next LLVM, one byte-gated wave on six subdirs (25a);
    decide `setarch -R` vs `address_space` (30a/30b) for it.
 4. *(done 2026-12-17: `test.yml` green on the `_5` set, run 50106334726)*
-5. osx-arm64 parity vs CRAN's experimental flang 23 (never done).
-6. Hygiene: `docs/11-r-integration.md` duplicate, `test.yml`'s OpenMP step
-   name, `stage-release.sh` host checkout paths.
+5. *(done 2026-12-25: CRAN flang 23.1.1 parity on omicron, docs/10;
+   macOS compiler-rt builtins in flang-rt-zig 9, branch feat/zig-shim-core)*
+6. *(done 2026-12-24: duplicate doc deleted, `stage-release.sh` hosts
+   from `STAGE_OSX_SRC` / `STAGE_WIN_SRC`)*
 
 ## Hosts and credentials
 

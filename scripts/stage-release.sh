@@ -7,8 +7,12 @@
 #   scripts/stage-release.sh 23.1.5 --dry-run
 #
 # Collects <subdir>/*-<version>-*.conda from gamma's own channel and from
-# omicron:projects/flang-pixi/channel and kappa:C:/Users/admin/projects/flang-pixi/channel
-# (ssh config names; agent must be loaded), uploads them as assets named
+# the macOS and Windows hosts' channels (ssh config names; agent must be
+# loaded): STAGE_OSX_SRC (rsync source, default
+# omicron:projects/flang-pixi/channel) and STAGE_WIN_SRC (ssh host and
+# Windows path, default kappa:C:/Users/admin/projects/flang-pixi/channel).
+# Set either to an empty string to skip those subdirs, e.g. when CI built
+# them (the release path since 2026-12-17). Uploads them as assets named
 # <subdir>--<file>.conda (release assets are flat), then prints the
 # `gh workflow run` line. Promotion to universe happens from the workflow
 # (promote: true) once every platform is green. Delete the pre-release
@@ -30,13 +34,16 @@ collect() { # collect <subdir> <local-dir-with-conda-files>
 echo "== collecting version $ver into $stage"
 for sd in linux-64 linux-aarch64; do collect "$sd" "$root/channel/$sd"; done
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-for sd in osx-64 osx-arm64; do
-  mkdir -p "$tmp/$sd"; rsync -a --include="lld-zig-$ver-*.conda" --include="flang-zig-$ver-*.conda" --include="flang-rt-zig-$ver-*.conda" --include="llvm-openmp-$ver-zig_*.conda" --exclude="*" "omicron:projects/flang-pixi/channel/$sd/" "$tmp/$sd/" && collect "$sd" "$tmp/$sd"
+osx_src="${STAGE_OSX_SRC-omicron:projects/flang-pixi/channel}"
+win_src="${STAGE_WIN_SRC-kappa:C:/Users/admin/projects/flang-pixi/channel}"
+[[ -n "$osx_src" ]] && for sd in osx-64 osx-arm64; do
+  mkdir -p "$tmp/$sd"; rsync -a --include="lld-zig-$ver-*.conda" --include="flang-zig-$ver-*.conda" --include="flang-rt-zig-$ver-*.conda" --include="llvm-openmp-$ver-zig_*.conda" --exclude="*" "$osx_src/$sd/" "$tmp/$sd/" && collect "$sd" "$tmp/$sd"
 done
-for sd in win-64 win-arm64; do
+win_host="${win_src%%:*}"; win_dir="${win_src#*:}"
+[[ -n "$win_src" ]] && for sd in win-64 win-arm64; do
   mkdir -p "$tmp/$sd"
-  for f in $(ssh kappa "dir /b C:\\Users\\admin\\projects\\flang-pixi\\channel\\$sd" | tr -d '\r' | grep -E "^(lld-zig|flang-zig|flang-rt-zig|llvm-openmp)-$ver-.*\.conda$"); do
-    scp -q "kappa:C:/Users/admin/projects/flang-pixi/channel/$sd/$f" "$tmp/$sd/$f"
+  for f in $(ssh "$win_host" "dir /b ${win_dir//\//\\}\\$sd" | tr -d '\r' | grep -E "^(lld-zig|flang-zig|flang-rt-zig|llvm-openmp)-$ver-.*\.conda$"); do
+    scp -q "$win_src/$sd/$f" "$tmp/$sd/$f"
   done
   collect "$sd" "$tmp/$sd"
 done

@@ -116,9 +116,8 @@ switches to this release.
    r-zig-compilers 15–17.
    flang-rt-zig 7 / llvm-openmp 7 joined retain 2026-12-21 (r-zig build
    19 pins the `_7` pair).
-2. **Merged remote branches** `feat/omp-h-match` and
-   `feat/flang-rt-no-static-dtors`: the user deletes them on origin
-   (`feat/flang-wasm` and `feat/omp-coexist` are gone).
+2. ~~Merged remote branches~~ done: origin has only `main` (checked
+   2026-12-24).
 3. **Next toolchain step (decision 25a):** LLVM stays 23.1.5 until the
    next zig bump; that bump is one wave on all six subdirs with the byte
    gate (CI vs one independent host build). Open choice for that wave:

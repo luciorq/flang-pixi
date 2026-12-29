@@ -203,7 +203,10 @@ runs:
         set -euo pipefail
         f=$(ls -t "$OUT/${{ inputs.target }}"/llvm-zig-[0-9]*.conda | head -1)
         sha=$(sha256sum < "$f" | cut -c1-64); b=$(basename "$f")
-        stored=""; [ -f llvm-cache/SHA256SUMS ] && stored=$(awk -v b="$b" '$2==b {print $1}' llvm-cache/SHA256SUMS)
+        # sha256sum on Windows (Git for Windows) writes "<hash> *<name>" (binary
+        # mode), so drop a leading "*" before comparing names: without it every
+        # win-64 hit failed as "canonicalize changed" (run 52624041776).
+        stored=""; [ -f llvm-cache/SHA256SUMS ] && stored=$(awk -v b="$b" '{n=$2; sub(/^\*/, "", n)} n==b {print $1}' llvm-cache/SHA256SUMS)
         if [ "${{ steps.chit.outputs.prebuilt }}" = true ]; then
           [ "$sha" = "$stored" ] || { echo "::error::canonicalize changed the cached $b"; exit 1; }
           result="hit"

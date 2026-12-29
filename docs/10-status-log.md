@@ -152,9 +152,58 @@ switches to this release.
    flang 6 / flang-rt 9 / llvm-openmp 9 / wasm 1), plus macOS
    compiler-rt builtins in flang-rt-zig 9 (entry 2026-12-25 (later)).
    omega linux-64 cold chain done: payload identical to main's CI build
-   in all seven packages. Left: the six-target CI run of the pushed branch (its
-   linux-64 must equal omega's sha256s), then publish, alone or with the
-   zig bump (user's call).
+   in all seven packages. User 2026-12-25: decision 1a, publish release 9
+   once CI is green and linux-64 equals omega. CI run 51774362417 (61cf59b)
+   failed osx-64 flang-rt (Mac Catalyst flags, fixed after it, entry
+   2026-12-25 (evening)). Left: commit the fix, rebuild linux-64
+   flang-rt-zig on omega at that commit (offline since 2026-12-25), one
+   six-target CI run, check linux-64 against omega, publish.
+
+## 2026-12-25 (evening) — CI run of feat/zig-shim-core; osx-64 builtins fixed (Mac Catalyst off)
+
+User: decision 1a (publish release 9 once CI is green and linux-64
+equals omega). Run 51774362417 on 61cf59b, six targets:
+- Attempt 1: llvm-zig missed the cache (new key: core src/ is an input)
+  and built on five targets (win-arm64 comes later, from win-64's); lld,
+  flang-zig green except osx-64 flang-zig, "The hosted runner lost
+  communication with the server" after 46 min, no log kept. Re-run of the
+  failed jobs (attempt 2): osx-64 flang-zig green.
+- **llvm-zig / lld-zig / flang-zig vs main's run 51598846408, all five
+  built targets: pkg payload identical in all 15 packages** (only
+  info/index.json and info/recipe/* differ). This is the `rebuild_llvm`
+  check of next action 7 as well: llvm-zig rebuilt from scratch on five
+  runners and matched.
+- linux-64 llvm-zig 4 a4fd97b5…, lld-zig 4 d4ac1630…, flang-zig 6
+  881d41c2… **equal omega's references** (entry 2026-12-25).
+- linux-64 flang-rt-zig 9 64b6ed53…, llvm-openmp 9 7ecb326f… do NOT equal
+  omega's 36235ecf… / 03c35a7f…. Payload: flang-rt-zig 9 = main's 8 plus
+  `etc/conda/test-files/flang-rt-zig/1/complex_div.f90`, llvm-openmp 9 =
+  8, as on omega; CI's info/recipe equals commit 61cf59b (the .bat/.ps1
+  files with the CRLF .gitattributes asks for). So the difference is
+  info/ only: omega's rebuild at 04:18Z took the recipe dir before a later
+  comment edit. The fix below changes info/recipe/build.sh again, so the
+  gate for these two needs an omega rebuild at the final commit anyway.
+- **osx-64 flang-rt-zig failed** (attempt 2, 20:59Z): `error: unable to
+  parse target query 'x86_64-apple-macos10.7': UnknownOperatingSystem` on
+  the first builtin. compiler-rt's `COMPILER_RT_ENABLE_MACCATALYST`
+  (default: a compiler probe, `COMPILER_RT_HAS_DARWIN_TARGET_VARIANT_FLAG`)
+  adds `-target <arch>-apple-macos10.7 -darwin-target-variant
+  <arch>-apple-ios13.1-macabi` to every macOS builtin; the probe came out
+  on for osx-64 and off for osx-arm64 (the run's arm64 libclang_rt.osx.a:
+  276 objects, one LC_BUILD_VERSION each, platform macos). Fix: build.sh
+  sets `COMPILER_RT_ENABLE_MACCATALYST=OFF` on osx (a no-op on arm64).
+  Catalyst apps do not link flang's runtime.
+- iota, osx-64 native, mac-stage.sh with the run's osx-64 llvm-zig 4 /
+  lld 4 / flang-zig 6, 21:30-21:42Z: built, recipe tests pass,
+  `complex_div: OK 0.7000 -0.1000`; libclang_rt.osx.a x86_64, 167
+  objects, platform macos minos 11.0, defines ___divdc3 / ___divsc3 /
+  ___muldc3. Against main's flang-rt-zig 8 (osx-64) the payload adds only
+  the two libclang_rt.osx.a copies and complex_div.f90; llvm-openmp's
+  payload is identical. iota sha256 (reference, not a gate): flang-rt-zig
+  9 f6fc6b50…, llvm-openmp 9 fed84159….
+- CI artifacts and comparisons on gamma:
+  `/data/gamma/luciorq/workspaces/temp/flang-pixi-shim/ci-51774362417-a1.8scD/`
+  (cmp-main-vs-branch.txt, iota/).
 
 ## 2026-12-25 (later) — osx-arm64 parity vs CRAN's flang 23.1.1; macOS compiler-rt builtins fixed
 

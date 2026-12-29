@@ -296,6 +296,14 @@ if [[ "${target_platform}" == osx-* ]]; then
   _lipo="${BUILD_PREFIX}/bin/llvm-lipo"; [[ -x "${_lipo}" ]] || _lipo="${PREFIX}/bin/llvm-lipo"
   [[ -x "${_lipo}" ]] || { echo "ERROR: no llvm-lipo (llvm-zig) for compiler-rt's builtins" >&2; exit 1; }
   CMAKE_EXTRA+=("-DDARWIN_osx_BUILTIN_ARCHS=${_crt_arch}" "-DDARWIN_osx_SKIP_CC_KEXT=ON" "-DCMAKE_LIPO=${_lipo}")
+  # No Mac Catalyst variant: with it on, every builtin compiles with
+  # `-target <arch>-apple-macos10.7 -darwin-target-variant
+  # <arch>-apple-ios13.1-macabi`, which zig cc cannot parse ("unable to parse
+  # target query 'x86_64-apple-macos10.7': UnknownOperatingSystem", CI run
+  # 51774362417, osx-64). Its default follows a compiler probe that came out
+  # on for osx-64 and off for osx-arm64 (that run's arm64 archive: 276
+  # objects, platform macos only), so OFF changes nothing on arm64.
+  CMAKE_EXTRA+=("-DCOMPILER_RT_ENABLE_MACCATALYST=OFF")
   # Without the Apple SME ABI routines (aarch64/arm_apple_sme_abi.s, for
   # code in SME streaming mode, which flang never emits): compiler-rt
   # assembles that file with -march=armv8a+sme, and zig cc reads -march as

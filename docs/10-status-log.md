@@ -158,8 +158,8 @@ switches to this release.
    (2026-12-30, decision 1a, entry 2026-12-30): lld 4 / flang 6 /
    flang-rt 9 / llvm-openmp 9 on six subdirs, wasm32/64 1 on linux-64,
    from CI run 52624041776 at 950c8e4. Left: merge
-   `feat/zig-shim-core`, run `test.yml` against universe; prune of the
-   flang-rt/omp `_6` set (12 files) waits on the user.
+   `feat/zig-shim-core`, run `test.yml` against universe. The
+   flang-rt/omp `_6` set (12 files) is pruned (decision 3a).
 
 ## 2026-12-30 — release 9 published (decision 1a)
 
@@ -197,8 +197,12 @@ upload/*/*.conda` (rattler-build 0.81.0). Set kept in
 the CI artifact; llvm-zig absent from all six repodata files;
 `check-build-alignment.py`: OK (lld _4, flang _6, flang-rt/llvm-openmp _9 on
 all six). `prune-universe.py` dry run: delete (12), the flang-rt-zig /
-llvm-openmp `_6` set, outside retain since before this release; not
-applied.
+llvm-openmp `_6` set, outside retain since before this release.
+r-zig-pixi checked universe's repodata: no published r-zig* pins `_6`
+(r-zig-compilers 18 pins flang-rt-zig `*_5`, 19 `*_7`; build 20 will pin
+`*_8`; llvm-openmp only `>=23.1.5`). User decision 3a: pruned with
+`prune-universe.py --apply` (batchDeletePackageVariants true; the files
+answer 404; a second dry run lists delete (0)).
 
 **Config:** `scripts/build-alignment.json`: `release` = lld 4 / flang 6 /
 flang-rt 9 / llvm-openmp 9 / wasm32 1 / wasm64 1; `next_release` emptied;

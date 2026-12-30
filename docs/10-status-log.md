@@ -12,7 +12,7 @@ successes here — a recorded failure stops the next session from repeating it.
 ## Current state at a glance
 
 *(rewritten 2026-11-12; dated lines added on top since, newest first, last
-2026-12-24. The table and the 2026-12-04 paragraph below are the
+2026-12-30. The table and the 2026-12-04 paragraph below are the
 conda-forge-zig generation's record; the 23.1.1 tables are in the entries
 2026-09-18 → 2026-10-11)*
 
@@ -20,6 +20,13 @@ Platforms ordered by value to [r-zig-pixi](11-r-zig-integration.md), not ease.
 Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
+
+**2026-12-30:** release 9 published (decision 1a, CI run 52624041776,
+commit 950c8e4): lld-zig `_4` / flang-zig `_6` / flang-rt-zig `_9` /
+llvm-openmp `_9` on six subdirs and flang-zig-wasm32/64 `_1` on linux-64.
+One Zig shim on every platform from core (decision 5a); flang-rt-zig 9
+ships compiler-rt builtins on macOS. lld `_3` / flang `_5` / flang-rt and
+llvm-openmp `_8` join retain.
 
 **2026-12-24:** main f5eb420 holds core v0.6.0 vendored and the llvm-zig
 CI cache (decision 4a); the first six-target run on main (51598846408)
@@ -147,17 +154,55 @@ switches to this release.
    identical. To do after the merge: one six-target dispatch on `main`
    fills the cache for every branch; one `rebuild_llvm` run later checks
    that a rebuild still matches.
-8. **Shims on core (decisions 45a, 46a, 5a): implemented** on branch
-   `feat/zig-shim-core` (entry 2026-12-25) as the next release (lld 4 /
-   flang 6 / flang-rt 9 / llvm-openmp 9 / wasm 1), plus macOS
-   compiler-rt builtins in flang-rt-zig 9 (entry 2026-12-25 (later)).
-   omega linux-64 cold chain done: payload identical to main's CI build
-   in all seven packages. User 2026-12-25: decision 1a, publish release 9
-   once CI is green and linux-64 equals omega. CI run 51774362417 (61cf59b)
-   failed osx-64 flang-rt (Mac Catalyst flags, fixed after it, entry
-   2026-12-25 (evening)). Left: commit the fix, rebuild linux-64
-   flang-rt-zig on omega at that commit (offline since 2026-12-25), one
-   six-target CI run, check linux-64 against omega, publish.
+8. **Shims on core (decisions 45a, 46a, 5a): published as release 9**
+   (2026-12-30, decision 1a, entry 2026-12-30): lld 4 / flang 6 /
+   flang-rt 9 / llvm-openmp 9 on six subdirs, wasm32/64 1 on linux-64,
+   from CI run 52624041776 at 950c8e4. Left: merge
+   `feat/zig-shim-core`, run `test.yml` against universe; prune of the
+   flang-rt/omp `_6` set (12 files) waits on the user.
+
+## 2026-12-30 — release 9 published (decision 1a)
+
+**CI:** run 52624041776 at 950c8e4 (attempt 2, all jobs green: five
+native targets, cross win-arm64, smoke on six runners). Attempt 1 failed
+two jobs. osx-64 llvm-zig: the artifact upload failed with ENOTFOUND
+(transient). win-64: the llvm-zig cache check reported "canonicalize changed
+the cached" file, because Git for Windows' `sha256sum` writes
+`<hash> *<name>` and the check's awk matched `$2` against the bare name. The
+canonicalized file equalled the cached one (891fdf8c...). The win-64 cache
+entry was deleted and the failed jobs rerun (win-64 rebuilt llvm-zig, same
+891fdf8c...). The awk fix is commit 1bde51c (strip a leading `*`); it changes
+only the cache check, not a package, and run 52624041776 predates it.
+
+**Byte gates:**
+
+| set | reference | result |
+|---|---|---|
+| linux-64 flang-rt-zig 9 / llvm-openmp 9 | omega rebuild at git archive 950c8e4 (2026-12-29, all tests pass) | 955cb0c5... / 38d534cb... identical |
+| linux-64 lld 4 / flang 6 / llvm-zig 4 / wasm32 1 / wasm64 1 | omega cold chain (entry 2026-12-25) | d4ac1630 / 881d41c2 / a4fd97b5 / 4e264c09 / a25f01f7 identical |
+| linux-aarch64 llvm-zig 4 / lld 4 / flang 6 / flang-rt 9 / llvm-openmp 9 | omicron linux-arm VM chain from git archive 950c8e4 (2026-12-29, CF-RESULT=0) | 479b4147 / 217b0e44 / 45d9ba41 / 2ca20f7d / 3a8af7b2 identical |
+| osx-64 llvm-openmp 9 | iota native build (entry 2026-12-25 (evening)) | fed84159 identical |
+
+omega came back with 52 of 104 CPUs online (0-51); the rebuild ran on
+those.
+
+**Published (gamma):** 26 files (lld-zig, flang-zig, flang-rt-zig,
+llvm-openmp on six subdirs; flang-zig-wasm32/64 on linux-64; each file's
+`info/index.json` checked: subdir, 23.1.5, build numbers 4/6/9/9/1), with
+`pixi run rattler-build -v upload prefix --channel universe --skip-existing
+upload/*/*.conda` (rattler-build 0.81.0). Set kept in
+`/data/gamma/luciorq/workspaces/temp/flang-pixi-shim/ci-51774362417-a1.8scD/r9/upload/`.
+
+**Verified:** every file answers HEAD 303 and downloads byte-identical to
+the CI artifact; llvm-zig absent from all six repodata files;
+`check-build-alignment.py`: OK (lld _4, flang _6, flang-rt/llvm-openmp _9 on
+all six). `prune-universe.py` dry run: delete (12), the flang-rt-zig /
+llvm-openmp `_6` set, outside retain since before this release; not
+applied.
+
+**Config:** `scripts/build-alignment.json`: `release` = lld 4 / flang 6 /
+flang-rt 9 / llvm-openmp 9 / wasm32 1 / wasm64 1; `next_release` emptied;
+`retain` 23.1.5 gains lld 3, flang 5, flang-rt 8, llvm-openmp 8.
 
 ## 2026-12-25 (evening) — CI run of feat/zig-shim-core; osx-64 builtins fixed (Mac Catalyst off)
 

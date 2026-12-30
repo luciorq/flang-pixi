@@ -15,15 +15,16 @@ if not exist "%ZIG_GLOBAL_CACHE_DIR%" mkdir "%ZIG_GLOBAL_CACHE_DIR%"
 REM --- upstream zig (zig_source == upstream; docs/19 section 6a) -------------
 REM The ziglang.org zip is unpacked into %SRC_DIR%\zig-upstream (recipe source
 REM list). CMake wants an executable per tool and a .cmd is not one, so build
-REM zig-shim.zig (option B, a multi-call Zig program) with that zig and copy
-REM it as zig-cc/c++/ar/ranlib/rc.exe NEXT TO zig.exe (the shim runs the
-REM zig.exe in its own directory). The shim adds -mcpu=baseline and
-REM -target %%ZIG_SHIM_TARGET%% to cc/c++ unless the caller gives them.
+REM zig-shim.zig (option B, a multi-call Zig program; the same file on every
+REM platform, decision 5a) with that zig and the vendored zig-toolchain-core
+REM (recipe source zig-toolchain-core\, module ztc), and copy it as
+REM zig-cc/c++/ar/ranlib/rc.exe NEXT TO zig.exe (the shim runs %%ZIG%%, the
+REM zig.exe in its own directory). Its header lists what it adds.
 if not "%ZIG_SOURCE%"=="upstream" goto :zig_ready
 set "ZIG=%SRC_DIR%\zig-upstream\zig.exe"
 if not exist "%ZIG%" ( echo ERROR: upstream zig not unpacked at %ZIG% & exit /b 1 )
 "%ZIG%" version
-"%ZIG%" build-exe -O ReleaseSafe "%RECIPE_DIR%\zig-shim.zig" -femit-bin="%SRC_DIR%\zig-upstream\zig-shim.exe"
+"%ZIG%" build-exe -O ReleaseSafe --dep ztc "-Mroot=%RECIPE_DIR%\zig-shim.zig" "-Mztc=%SRC_DIR%\zig-toolchain-core\src\root.zig" -femit-bin="%SRC_DIR%\zig-upstream\zig-shim.exe"
 if errorlevel 1 ( echo ERROR: building zig-shim.exe failed & exit /b 1 )
 for %%T in (cc c++ ar ranlib rc) do copy /y "%SRC_DIR%\zig-upstream\zig-shim.exe" "%SRC_DIR%\zig-upstream\zig-%%T.exe" >nul
 set "ZIG_CC=%SRC_DIR%\zig-upstream\zig-cc.exe"

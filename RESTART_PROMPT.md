@@ -95,11 +95,11 @@ the 2026-12-04 version is in git history (9a70481).
   repos):** a problem traced to zig-toolchain-core is fixed in core (PR,
   signed tag, re-vendor as a tree-hash-checked byte copy), never in our
   wrappers, scripts or recipes. Next llvm-zig-rebuilding release takes
-  the newest core tag then (v0.5.1 or later); at the next zig bump one
-  `zig-shim.zig`, compiled at build time on every platform, replaces the
-  unix bash shims and takes its target and query/link classification
-  from core (`ztc.query_words`) (46a, 5a 2026-12-24; docs/10 Next
-  actions 8).
+  the newest core tag then (v0.5.1 or later); one `zig-shim.zig`,
+  compiled at build time with the vendored core on every platform, is the
+  shim (no more unix bash shims) and takes its query/link classification
+  and query target from core (`ztc.query_words`) (46a, 5a; docs/10 entry
+  2026-12-25).
 - **One build number per package on all six subdirs** (docs/13 rule since
   2026-10-07); the wasm packages exist on linux-64 only.
   `scripts/check-build-alignment.py` checks universe against

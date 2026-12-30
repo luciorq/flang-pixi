@@ -62,7 +62,8 @@ runs:
     # llvm-zig cache (decision 4a, docs/08 "llvm-zig cache"). The key is a
     # hash of every input that can change llvm-zig's bytes: its recipe
     # directory, pixi.toml/pixi.lock (rattler-build, python), this action
-    # (the build command), the vendored canonicalizer, the release epoch,
+    # (the build command), the vendored core's src/ (the build-time zig
+    # shim imports it) and canonicalizer, the release epoch,
     # the target and build platform, and for a cross build the native
     # llvm-zig it takes its tools from. Runner images are not in the key:
     # the builds are reproducible across hosts (the omega byte gate).
@@ -78,7 +79,7 @@ runs:
         [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "::error::no epoch"; exit 1; }
         list="$RUNNER_TEMP/llvm-cache-inputs.txt"
         {
-          find packages/llvm-zig/recipe vendor/zig-toolchain-core/tools/canonicalize-conda -type f
+          find packages/llvm-zig/recipe vendor/zig-toolchain-core/src vendor/zig-toolchain-core/tools/canonicalize-conda -type f
           printf '%s\n' pixi.toml pixi.lock .github/actions/stage/action.yml
         } | LC_ALL=C sort | while IFS= read -r f; do
           printf '%s  %s\n' "$(sha256sum < "$f" | cut -c1-64)" "$f"
@@ -202,7 +203,10 @@ runs:
         set -euo pipefail
         f=$(ls -t "$OUT/${{ inputs.target }}"/llvm-zig-[0-9]*.conda | head -1)
         sha=$(sha256sum < "$f" | cut -c1-64); b=$(basename "$f")
-        stored=""; [ -f llvm-cache/SHA256SUMS ] && stored=$(awk -v b="$b" '$2==b {print $1}' llvm-cache/SHA256SUMS)
+        # sha256sum on Windows (Git for Windows) writes "<hash> *<name>" (binary
+        # mode), so drop a leading "*" before comparing names: without it every
+        # win-64 hit failed as "canonicalize changed" (run 52624041776).
+        stored=""; [ -f llvm-cache/SHA256SUMS ] && stored=$(awk -v b="$b" '{n=$2; sub(/^\*/, "", n)} n==b {print $1}' llvm-cache/SHA256SUMS)
         if [ "${{ steps.chit.outputs.prebuilt }}" = true ]; then
           [ "$sha" = "$stored" ] || { echo "::error::canonicalize changed the cached $b"; exit 1; }
           result="hit"

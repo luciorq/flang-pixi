@@ -213,8 +213,17 @@ llvm-openmp's payload is identical. flang-rt-zig 10 fc4282ac..., llvm-openmp
 10 5cec46d9... (uncommitted tree with this recipe; osx-64), added to delta's
 local channel. osx-arm64 is not built yet.
 
-**Before publishing:** one CI run; linux-64 equal to omega and osx-64 equal
-to iota (docs/14 now asks for one macOS comparison per release).
+**osx-arm64 (CI run 53153225570 at dbc799d, failed):** the build-time check
+stopped flang-rt-zig 10 on osx-arm64: `__debug_info` in `libclang_rt.osx.a`.
+arm64 adds one C++ builtin, `aarch64/emupac.cpp`; compiler-rt empties
+`CMAKE_CXX_FLAGS` as well, and osx-64 has no C++ builtin, so iota could not
+show it. `-g0` now goes into `CMAKE_CXX_FLAGS_RELEASE` too (checked with zig
+0.17.1 on that one file: debug info without it, none with it). The recipe
+file changes, so the host builds of build 10 at dbc799d no longer count.
+
+**Before publishing:** one CI run; linux-64 equal to omega, osx-64 equal to
+iota and osx-arm64 equal to omicron (docs/14 asks for one macOS comparison
+per release; this defect needs both architectures).
 
 ## 2026-12-30 — release 9 published (decision 1a)
 

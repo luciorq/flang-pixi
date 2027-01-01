@@ -310,8 +310,9 @@ if [[ "${target_platform}" == osx-* ]]; then
   # recorded the build machine's SDK (build 9: CI's
   # /Applications/Xcode_26.6.app/..., iota's CommandLineTools), so two hosts
   # could not give the same bytes. The per-config flags are not emptied;
-  # the assembly files (x86_64/floatundi*.S) have their own.
-  CMAKE_EXTRA+=("-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0" "-DCMAKE_ASM_FLAGS_RELEASE=-O3 -DNDEBUG -g0")
+  # the assembly files (x86_64/floatundi*.S, arm64's outline atomics) and the
+  # one C++ file (aarch64/emupac.cpp, arm64 only) have their own.
+  CMAKE_EXTRA+=("-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0" "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g0" "-DCMAKE_ASM_FLAGS_RELEASE=-O3 -DNDEBUG -g0")
   # Without the Apple SME ABI routines (aarch64/arm_apple_sme_abi.s, for
   # code in SME streaming mode, which flang never emits): compiler-rt
   # assembles that file with -march=armv8a+sme, and zig cc reads -march as

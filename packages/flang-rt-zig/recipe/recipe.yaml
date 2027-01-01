@@ -217,14 +217,17 @@ build:
   #    that is dlclosed leaves the runtime's __cxa_atexit entries behind and
   #    exit() crashes (CRAN tweedie, docs/12 §8). llvm-openmp is rebuilt
   #    with its static destructors kept (OMP_CXXFLAGS).
-  # 9 (next release, branch feat/zig-shim-core): one Zig shim on every
+  # 9 (2026-12-30): one Zig shim on every
   #    platform, compiled at build time with the vendored zig-toolchain-core
   #    (decision 5a, 2026-12-24; zig-shim.zig): queries lose the glibc floor
   #    and the link flags (M-21, ZT-176). llvm-openmp 9 too. macOS also
   #    ships compiler-rt's builtins, lib/clang/23/lib/darwin/libclang_rt.osx.a
   #    (complex division links with `flang`; docs/10 2026-12-25 (later));
   #    the other payloads are unchanged.
-  number: 9
+  # 10 (next release): macOS libclang_rt.osx.a without debug info; build 9's
+  #    recorded the build machine's SDK path, so its bytes depended on the
+  #    host (docs/10 2027-01-01). llvm-openmp 10 too, payload unchanged.
+  number: 10
   # Decision 33a (2026-12-16): no .pyc in any package. A cross build finds the
   # build env's python and byte-compiles shipped .py files in rattler-build's
   # random packaging dir, whose name ends up in each .pyc (win-arm64 llvm-zig,

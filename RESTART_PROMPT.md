@@ -1,4 +1,4 @@
-# RESTART_PROMPT — state of flang-pixi as of 2026-12-17 (read first in a new session)
+# RESTART_PROMPT — state of flang-pixi as of 2027-01-01 (read first in a new session)
 
 Authoritative detail lives in `docs/10-status-log.md` ("Current state at a
 glance" and "Next actions" at the top, then entries newest first) and the
@@ -7,6 +7,16 @@ the 2026-12-04 version is in git history (9a70481).
 
 ## Where things stand
 
+- **Current release, 2026-12-30: lld-zig `_4` / flang-zig `_6` /
+  flang-rt-zig `_9` / llvm-openmp `_9` on six subdirs, flang-zig-wasm32/64
+  `_1` on linux-64** (CI run 52624041776, commit 950c8e4, decision 1a):
+  one Zig shim from zig-toolchain-core on every platform (5a) and
+  compiler-rt's builtins on macOS. linux-64 equals omega, linux-aarch64 the
+  omicron VM. docs/10 2026-12-30.
+- **Next: flang-rt-zig `_10` / llvm-openmp `_10`** (branch
+  `chore/after-release-9`): `_9`'s macOS `libclang_rt.osx.a` records the
+  build machine's SDK path in its debug info, so those two packages
+  (osx-64, osx-arm64) depend on the build host. docs/10 2027-01-01.
 - **2026-12-21: flang-rt-zig `_8` / llvm-openmp `_8` published** on six
   subdirs (CI run 50710698161, commit 0b4b9c8, decision 3b): the macOS
   runtime is built with `-fno-c++-static-destructors`, because zig
@@ -55,11 +65,9 @@ the 2026-12-04 version is in git history (9a70481).
   from emscripten-forge. CI job `wasm` ("4 flang-zig-wasm (linux-64)")
   builds them after flang-rt.
 - **Retained** (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig
-  0, 2 / flang-zig 0, 1, 3 / flang-rt-zig 1, 3, 5 / llvm-openmp 1, 3, 5 (the
-  `_4` set was pruned 2026-12-17, decision 40a).
-  The `_3` set (with lld 2) goes once r-zig-pixi's wave 19 ships on `_5`
-  (docs/10 "Next actions" 1); 0/1 stay for r-zig-compilers 15–17.
-  `next_release`: none planned (emptied 2026-12-17).
+  3 / flang-zig 5 / flang-rt-zig and llvm-openmp 5, 7, 8. Everything older
+  is pruned (decisions 40a, 3a, and 5a of 2027-01-01). Add flang-rt-zig 9 /
+  llvm-openmp 9 when build 10 is published.
 - **llvm-openmp** is the channel's own libomp (since 23.1.5), an output of
   the flang-rt-zig recipe under conda-forge's name with `zig_*` build
   strings (docs/18 §5.4; cause: conda-forge's win-arm64 libomp breaks
@@ -90,7 +98,7 @@ the 2026-12-04 version is in git history (9a70481).
   (decision 26). Tools: **pixi 0.87.0** (CI and `~/.pixi/bin/pixi`
   locally), **rattler-build 0.81.0** (pixi.lock), `prefix-dev/setup-pixi`
   **v0.11.3**. `.github/workflows/test.yml` validates what is on universe
-  on six runners (last green 2026-12-17, run 50106334726, the `_5` set).
+  on six runners (last green 2026-12-30, run 52747139684, the `_9` set).
 - **Fix core, not workarounds (decision 45a, 2026-12-19, all three
   repos):** a problem traced to zig-toolchain-core is fixed in core (PR,
   signed tag, re-vendor as a tree-hash-checked byte copy), never in our
@@ -106,8 +114,10 @@ the 2026-12-04 version is in git history (9a70481).
   `scripts/build-alignment.json` for the four six-subdir packages;
   `prune-universe.py` covers the same four and never touches retained
   builds or the wasm packages.
-- **Consumer (r-zig-pixi):** uses flang-zig on all six subdirs; its wave
-  19 pins the `_5` set (2026-12-17) and is not shipped yet. We own only
+- **Consumer (r-zig-pixi):** uses flang-zig on all six subdirs; its
+  published builds 18 / 19 / 20 pin flang-zig `_5` and flang-rt-zig `_5` /
+  `_7` / `_8`; build 21 locks the release-9 set (not published yet,
+  2027-01-01). We own only
   `§6` and `§7` of its `.github/devdocs/consolidation/FLANG_PIXI_HANDOFF.md`;
   never edit other files there unasked. libs-zig-pixi is the other peer
   session (zig standardization decisions M-1..M-20, 2026-12-11).
@@ -282,8 +292,7 @@ build 1).
 
 ## Working tree
 
-main is at 9166aa2 (2026-12-17), pushed; feat/flang-wasm is merged and its
-local worktree removed. The user commits, merges and pushes (a hook blocks
+main is at e1bfe0d (2026-12-30), pushed. The user commits, merges and pushes (a hook blocks
 git commit/tag/push for me); I hand over `git add` / `git commit` blocks
 with conventional types only. Decisions go to the user as numbered,
 lettered options, recommended first. Nothing is published without the
@@ -293,16 +302,18 @@ user's word; llvm-zig never.
 
 The live list is docs/10 "Next actions"; in short:
 
-1. Retain clean-up after r-zig-pixi's wave 19 ships on `_5` (drop `_3`
-   with lld 2; prune only on the user's word; `_4` already pruned).
+1. *(done 2027-01-01: 54 files no published consumer pinned are pruned,
+   decision 5a)*
 2. *(done: origin has only `main`, 2026-12-24)*
 3. Next zig bump → next LLVM, one byte-gated wave on six subdirs (25a);
    decide `setarch -R` vs `address_space` (30a/30b) for it.
 4. *(done 2026-12-17: `test.yml` green on the `_5` set, run 50106334726)*
 5. *(done 2026-12-25: CRAN flang 23.1.1 parity on omicron, docs/10;
-   macOS compiler-rt builtins in flang-rt-zig 9, branch feat/zig-shim-core)*
+   macOS compiler-rt builtins in flang-rt-zig 9)*
 6. *(done 2026-12-24: duplicate doc deleted, `stage-release.sh` hosts
    from `STAGE_OSX_SRC` / `STAGE_WIN_SRC`)*
+7. Publish flang-rt-zig 10 / llvm-openmp 10 (macOS SDK-path fix), gated on
+   linux-64 and on one macOS host.
 
 ## Hosts and credentials
 
@@ -333,7 +344,7 @@ The live list is docs/10 "Next actions"; in short:
 
 ```bash
 # channel state vs scripts/build-alignment.json (live GraphQL, not the CDN repodata)
-pixi exec -s python python -I scripts/check-build-alignment.py   # "build alignment OK" (release 3/5/5/5)
+pixi exec -s python python -I scripts/check-build-alignment.py   # "build alignment OK" (release 4/6/9/9)
 pixi exec -s python python -I scripts/prune-universe.py          # dry run; "delete (0)" = clean
 # native validation of what is published, six runners
 gh workflow run test.yml && gh run list --workflow=test.yml --limit 1

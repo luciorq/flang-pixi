@@ -7,6 +7,32 @@ platform (~0.1–0.7 GB each), plus `llvm-openmp` (`zig_*` builds) since
 23.1.5 (docs/18 §5.4). `llvm-zig` stays in the local file:// channels;
 it is a build-time-only input needed to rebuild flang itself, not to use it.
 
+## Status: release 9 of 23.1.5 — PUBLISHED 2026-12-30 (lld-zig 4 / flang-zig 6 / flang-rt-zig 9 / llvm-openmp 9 on all six subdirs; flang-zig-wasm32 / flang-zig-wasm64 1 on linux-64)
+
+From CI run 52624041776 (commit 950c8e4), 26 files; linux-64 is
+byte-identical to omega's build and linux-aarch64 to the omicron VM's.
+Procedure, hashes and gate scope: docs/10 entry 2026-12-30. The releases
+between this one and 2026-12-17 rebuilt flang-rt-zig / llvm-openmp only:
+6 (2026-12-18, pruned 2026-12-30), 7 (2026-12-20), 8 (2026-12-21).
+
+| package 23.1.5 (upstream zig 0.17.1) | build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
+|---|---|---|---|---|---|---|---|
+| lld-zig, flang-zig, flang-rt-zig, llvm-openmp | 4 / 6 / 9 / 9 | `zig_89e26e6` | `zig_9514942` | `zig_305a1c2` | `zig_b1f408d` | `zig_2c0d875` | `zig_6573887` |
+| flang-zig-wasm32, flang-zig-wasm64 | 1 / 1 | `zig_89e26e6` | — | — | — | — | — |
+
+Retained (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig 3 / flang-zig 5 / flang-rt-zig and llvm-openmp 5, 7, 8 (the rest pruned 2027-01-01, decision 5a).
+
+**Byte gate on macOS:** compare one osx package with an independent macOS
+build too (iota for osx-64, omicron for osx-arm64). The linux gates
+cannot see a macOS-only path leak: flang-rt-zig 9 went out with one
+(docs/10 2027-01-01).
+
+**Deleting a published build:** `prune-universe.py` (dry run, then
+`--apply` on the user's word). The files answer 404 at once; repodata
+follows within about 40 minutes. Then delta's local channel: add the files
+to `channel-tools/exclude.tsv` and run `rz-push.sh sync` (`rz-push.sh rm`
+takes local builds only).
+
 ## Status: release 23.1.5 with the WebAssembly compilers — PUBLISHED 2026-12-17 (lld-zig 3 / flang-zig 5 / flang-rt-zig 5 / llvm-openmp 5 on all six subdirs; flang-zig-wasm32 / flang-zig-wasm64 0 on linux-64)
 
 From CI run 49848253776 (commit 0a35a50); its linux-64 packages are
@@ -18,10 +44,7 @@ artifacts, then downloaded back from universe: 26/26 sha256 match;
 flang-rt-zig 4 / llvm-openmp 4 with lld-zig 2; CI run 49560880108, 18
 files) went out the same way (docs/10 entry 2026-12-16, decision 32a).
 
-Retained (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig 0, 2
-/ flang-zig 0, 1, 3 / flang-rt-zig 1, 3 / llvm-openmp 1, 3. The `_4` set
-was pruned 2026-12-17 (18 files, decision 40a); the `_3` set goes once
-r-zig-pixi's wave 19 ships on `_5` (docs/10 "Next actions" 1).
+The `_4` set was pruned 2026-12-17 (18 files, decision 40a).
 
 | package 23.1.5 (upstream zig 0.17.1) | build | linux-64 | linux-aarch64 | osx-arm64 | osx-64 | win-64 | win-arm64 |
 |---|---|---|---|---|---|---|---|

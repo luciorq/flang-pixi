@@ -12,7 +12,7 @@ successes here — a recorded failure stops the next session from repeating it.
 ## Current state at a glance
 
 *(rewritten 2026-11-12; dated lines added on top since, newest first, last
-2026-12-30. The table and the 2026-12-04 paragraph below are the
+2027-01-01. The table and the 2026-12-04 paragraph below are the
 conda-forge-zig generation's record; the 23.1.1 tables are in the entries
 2026-09-18 → 2026-10-11)*
 
@@ -20,6 +20,11 @@ Platforms ordered by value to [r-zig-pixi](11-r-zig-integration.md), not ease.
 Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
+
+**2027-01-01:** flang-rt-zig 9 on osx-64 and osx-arm64 records the build
+machine's SDK path (debug info of `libclang_rt.osx.a`); code unaffected.
+Fixed in flang-rt-zig `_10`, branch `chore/after-release-9`, not
+published.
 
 **2026-12-30:** release 9 published (decision 1a, CI run 52624041776,
 commit 950c8e4): lld-zig `_4` / flang-zig `_6` / flang-rt-zig `_9` /
@@ -107,22 +112,14 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-0. ~~Releases 7 and 8~~ published: flang-rt-zig 7 / llvm-openmp 7
-   (2026-12-20, decision 1a) and flang-rt-zig 8 / llvm-openmp 8
-   (2026-12-21, decision 3b). No release is in progress.
-1. **Retain clean-up (waits on r-zig-pixi; user 2026-12-21: after
-   r-zig-pixi publishes and cleans its own packages).** r-zig-pixi's build 18 pins
-   flang-zig 5 / flang-rt-zig 5 (`llvm-openmp zig_*_5` joined retain with
-   flang-rt-zig 5 on 2026-12-18; drop both once no published r-zig build
-   pins them). The `_4` set was pruned 2026-12-17
-   (decision 40a). Drop the `_3` set (lld 2 / flang 3 / flang-rt 3 /
-   llvm-openmp 3) once wave 19 ships. Check
-   that no published consumer still pins either set, then
-   `prune-universe.py` dry run, and `--apply` only on the user's word.
-   flang-zig 0, 1 / lld 0 / flang-rt 1 / llvm-openmp 1 stay for
-   r-zig-compilers 15–17.
-   flang-rt-zig 7 / llvm-openmp 7 joined retain 2026-12-21 (r-zig build
-   19 pins the `_7` pair).
+0. **Publish flang-rt-zig 10 / llvm-openmp 10** (entry 2027-01-01, branch
+   `chore/after-release-9`): macOS `libclang_rt.osx.a` without debug info.
+   Needs one CI run, linux-64 equal to omega, and osx-64 equal to iota;
+   the user approved publishing once those pass (decision 6a, 2027-01-01).
+1. ~~Retain clean-up~~ done 2027-01-01 (decision 5a): 54 files pruned,
+   entry 2027-01-01 (later). When build 10 is published, add flang-rt-zig 9
+   / llvm-openmp 9 to `retain` (r-zig-pixi's build 21 locks the release-9
+   set).
 2. ~~Merged remote branches~~ done: origin has only `main` (checked
    2026-12-24).
 3. **Next toolchain step (decision 25a):** LLVM stays 23.1.5 until the
@@ -145,20 +142,79 @@ switches to this release.
    (defaults unchanged, empty skips). `docs/12` drafts stay unfiled by
    decision (user 2026-12-21: no upstream report, docs/12 §8 included).
 7. **osx-64 llvm-zig is near the 6-hour job limit** (macos-26-intel,
-   3h15m-5h17m, cancelled at 6h twice; runner spread, llvm-zig is
-   byte-identical across the runs). Decision 4a (2026-12-21): llvm-zig is
-   cached in CI, keyed on its inputs (branch `feat/llvm-cache`, docs/08
-   "llvm-zig cache"; entry 2026-12-21 (later)). Tested on the branch
-   (linux-aarch64): miss then hit, llvm job 77 -> 7 min, all five packages
-   identical. To do after the merge: one six-target dispatch on `main`
-   fills the cache for every branch; one `rebuild_llvm` run later checks
-   that a rebuild still matches.
-8. **Shims on core (decisions 45a, 46a, 5a): published as release 9**
-   (2026-12-30, decision 1a, entry 2026-12-30): lld 4 / flang 6 /
-   flang-rt 9 / llvm-openmp 9 on six subdirs, wasm32/64 1 on linux-64,
-   from CI run 52624041776 at 950c8e4. Left: merge
-   `feat/zig-shim-core`, run `test.yml` against universe. The
-   flang-rt/omp `_6` set (12 files) is pruned (decision 3a).
+   3h15m-5h17m, cancelled at 6h twice). CI caches llvm-zig, keyed on its
+   inputs (decision 4a, docs/08 "llvm-zig cache"). A change of
+   the stage action or the vendored core makes every key new, so each such
+   merge needs one six-target dispatch on `main`; the one for e1bfe0d is
+   run 53073460451 (2026-12-31).
+8. ~~Shims on core (decisions 45a, 46a, 5a)~~ done: published as release 9
+   and merged (e1bfe0d, 2026-12-30); `test.yml` against universe green on
+   six runners with the release-9 builds (run 52747139684). The
+   flang-rt/omp `_6` set (12 files) is pruned (decision 3a), from delta's
+   local channel too (decision 4a of 2026-12-31).
+9. **zig-toolchain-core v0.7.0** (tagged 2027-01-01, merge commit
+   05574bd) adds M-23, `-fno-cxx-modules` on C++ compiles for macOS
+   (Apple's SDK 27 math.h leaves DBL_MAX undeclared under C++20). Vendor it
+   or a later tag at the next full rebuild, not for build 10 (a new core
+   rebuilds every package). Our shim takes only `query_words` from core, so
+   check our own macOS C++ compiles before a runner moves to SDK 27.
+
+## 2027-01-01 (later) — 54 unpinned files pruned (decision 5a)
+
+Checked again in universe's repodata just before the delete: published
+r-zig-compilers 18 / 19 / 20 pin flang-zig `*_5` and flang-rt-zig `*_5` /
+`*_7` / `*_8`, flang-zig 5 pins lld-zig `*_3`, and llvm-openmp is required
+by version only. Nothing outside the deleted set pinned a deleted file;
+r-zig-pixi agreed (2026-12-31).
+
+`retain` trimmed to lld-zig 3 / flang-zig 5 / flang-rt-zig and llvm-openmp
+5, 7, 8. `prune-universe.py`: keep 24 / retained 48 / delete 54, then
+`--apply`. Deleted on all six subdirs: lld-zig 0, 2; flang-zig 0, 1, 3;
+flang-rt-zig 1, 3; llvm-openmp 1, 3. The 54 files answer 404, the 72 kept
+ones still resolve, and `check-build-alignment.py` is OK. Delta's local
+channel dropped the same 54 files (`exclude.tsv`, tag gone-2027-01-01).
+
+Also removed (decision 7a): the merged worktrees `flang-pixi-hygiene` and
+`flang-pixi-shim` with their local branches, and omega's `~/rz/flang-wasm`
+(5.7 GB).
+
+## 2027-01-01 — flang-rt-zig 9's macOS builtins record the build machine's SDK; fixed in build 10
+
+**Found in a review of release 9:** iota's osx-64 flang-rt-zig 9
+(f6fc6b50...) and CI's published one (55c1e90d...) are not identical. The
+2026-12-30 entry listed only the llvm-openmp match for osx-64. The
+difference is `libclang_rt.osx.a` alone: 140 of its 167 objects carry DWARF
+with the SDK path, `/Applications/Xcode_26.6.app/.../MacOSX26.5.sdk` in
+CI's and `/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk` in iota's.
+`__text` is identical in every object, so programs are not affected. The
+published osx-arm64 flang-rt-zig 9 holds CI's path too; none of the other
+24 files of release 9 has one. The linux byte gates cannot see this.
+
+**Cause:** compiler-rt's `darwin_add_builtin_libraries`
+(`CompilerRTDarwinUtils.cmake`) empties `CMAKE_C_FLAGS`, so build.sh's
+`-g0` never reached the builtins and zig cc emits DWARF by default.
+`-mcpu=baseline`, the prefix maps and hidden visibility were not lost (the
+shim and compiler-rt set them).
+
+**Fix (flang-rt-zig 10 / llvm-openmp 10, branch
+`chore/after-release-9`):** on osx, `-g0` goes into
+`CMAKE_C_FLAGS_RELEASE` and `CMAKE_ASM_FLAGS_RELEASE`, which compiler-rt
+keeps. A build-time check fails if `libclang_rt.osx.a` contains
+`__debug_info` or an SDK path. It caught the first version of the fix, which
+had the C variable only: `floatundidf.S`, `floatundisf.S` and
+`floatundixf.S` still had debug info.
+
+**Tested (iota, native osx-64, 06:24-06:48Z, release 9's llvm-zig 4 /
+lld-zig 4 / flang-zig 6):** two builds, compiler-rt against the default SDK
+and against MacOSX15.4.sdk. Payloads identical in both packages, all recipe
+tests pass. Against the published `_9`: only the two copies of
+`libclang_rt.osx.a` differ (643,032 to 140,704 bytes, `__text` identical);
+llvm-openmp's payload is identical. flang-rt-zig 10 fc4282ac..., llvm-openmp
+10 5cec46d9... (uncommitted tree with this recipe; osx-64), added to delta's
+local channel. osx-arm64 is not built yet.
+
+**Before publishing:** one CI run; linux-64 equal to omega and osx-64 equal
+to iota (docs/14 now asks for one macOS comparison per release).
 
 ## 2026-12-30 — release 9 published (decision 1a)
 
@@ -181,6 +237,7 @@ only the cache check, not a package, and run 52624041776 predates it.
 | linux-64 lld 4 / flang 6 / llvm-zig 4 / wasm32 1 / wasm64 1 | omega cold chain (entry 2026-12-25) | d4ac1630 / 881d41c2 / a4fd97b5 / 4e264c09 / a25f01f7 identical |
 | linux-aarch64 llvm-zig 4 / lld 4 / flang 6 / flang-rt 9 / llvm-openmp 9 | omicron linux-arm VM chain from git archive 950c8e4 (2026-12-29, CF-RESULT=0) | 479b4147 / 217b0e44 / 45d9ba41 / 2ca20f7d / 3a8af7b2 identical |
 | osx-64 llvm-openmp 9 | iota native build (entry 2026-12-25 (evening)) | fed84159 identical |
+| osx-64 flang-rt-zig 9 | iota native build (same) | **not identical**: f6fc6b50 on iota, 55c1e90d from CI (added 2027-01-01, see that entry) |
 
 omega came back with 52 of 104 CPUs online (0-51); the rebuild ran on
 those.

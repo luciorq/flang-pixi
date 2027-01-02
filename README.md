@@ -17,23 +17,26 @@ miscompile that returns silently wrong LAPACK results. Since 2026-10-03 it
 uses this project's flang on every platform it builds — see
 [`docs/11-r-zig-integration.md`](docs/11-r-zig-integration.md).
 
-> **Status (2026-12-21): LLVM 23.1.5 on all six subdirs** (linux-64,
+> **Status (2027-01-02): LLVM 23.1.5 on all six subdirs** (linux-64,
 > linux-aarch64, osx-64, osx-arm64, win-64, win-arm64). On prefix.dev
-> [`universe`](https://prefix.dev/channels/universe): `lld-zig` build 3,
-> `flang-zig` build 5, `flang-rt-zig` build 8 and `llvm-openmp` build 8
-> (`zig_*` build strings; build 8 published 2026-12-21), plus the WebAssembly compilers
-> `flang-zig-wasm32` / `flang-zig-wasm64` build 0 on linux-64 (published
-> 2026-12-17). Older builds that published consumers pin stay on the
+> [`universe`](https://prefix.dev/channels/universe): `lld-zig` build 4,
+> `flang-zig` build 6, `flang-rt-zig` build 10 and `llvm-openmp` build 10
+> (`zig_*` build strings), plus the WebAssembly compilers
+> `flang-zig-wasm32` / `flang-zig-wasm64` build 1 on linux-64.
+> Older builds that published consumers pin stay on the
 > channel (`retain` in `scripts/build-alignment.json`).
 >
 > - **Reproducible:** every release since 2026-12-13 is byte-gated. CI's
->   build and an independent host build of the same commit must produce
->   identical `.conda` files before anything is uploaded.
+>   linux-64 build and an independent host build of the same commit must
+>   produce identical `.conda` files before anything is uploaded.
+>   Since `flang-rt-zig` build 10 both macOS architectures are compared
+>   too; build 9's macOS packages recorded the build machine's SDK path
+>   in debug info (code identical).
 > - **libc-only at load time:** every binary links zig's **static**
 >   libc++. Build-time tripwires reject shared C++ runtimes, glibc above
 >   2.17, and macOS floors above 11.0.
 > - **Tested:** `test.yml` checks what is on universe on six native GitHub
->   runners (last green 2026-12-21 on the build-8 set, run 50899312172).
+>   runners (last green 2027-01-02 on the build-10 set, run 53249479384).
 >
 > **libomp coexists:** since build 6 the channel's libomp shares a
 > process with another OpenMP runtime (MKL's, conda-forge's) instead of
@@ -43,7 +46,9 @@ uses this project's flang on every platform it builds — see
 > (which defines `match` as a macro). Since build 8 a Fortran R package
 > on macOS can be unloaded (`dyn.unload`) without crashing R at exit:
 > the macOS runtime has no C++ static destructors, which zig's Mach-O
-> linker would leave registered after `dlclose` (docs/12 §8).
+> linker would leave registered after `dlclose` (docs/12 §8). Since build 9
+> `flang` links complex division on macOS: the package ships
+> compiler-rt's builtins there.
 >
 > [`docs/10-status-log.md`](docs/10-status-log.md) is the authoritative
 > record; [`RESTART_PROMPT.md`](RESTART_PROMPT.md) is the map.

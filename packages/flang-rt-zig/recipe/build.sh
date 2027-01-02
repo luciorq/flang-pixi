@@ -304,6 +304,15 @@ if [[ "${target_platform}" == osx-* ]]; then
   # on for osx-64 and off for osx-arm64 (that run's arm64 archive: 276
   # objects, platform macos only), so OFF changes nothing on arm64.
   CMAKE_EXTRA+=("-DCOMPILER_RT_ENABLE_MACCATALYST=OFF")
+  # No debug info in the builtins (build 10): compiler-rt's
+  # darwin_add_builtin_libraries empties CMAKE_C_FLAGS, so the -g0 above
+  # never reached them, zig cc emitted DWARF, and its DW_AT_LLVM_sysroot
+  # recorded the build machine's SDK (build 9: CI's
+  # /Applications/Xcode_26.6.app/..., iota's CommandLineTools), so two hosts
+  # could not give the same bytes. The per-config flags are not emptied;
+  # the assembly files (x86_64/floatundi*.S, arm64's outline atomics) and the
+  # one C++ file (aarch64/emupac.cpp, arm64 only) have their own.
+  CMAKE_EXTRA+=("-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g0" "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g0" "-DCMAKE_ASM_FLAGS_RELEASE=-O3 -DNDEBUG -g0")
   # Without the Apple SME ABI routines (aarch64/arm_apple_sme_abi.s, for
   # code in SME streaming mode, which flang never emits): compiler-rt
   # assembles that file with -march=armv8a+sme, and zig cc reads -march as
@@ -767,6 +776,14 @@ if [[ "${target_platform}" == osx-* ]]; then
   _cxa=$(nm -mA "${_rt_a}" 2>/dev/null | grep -E "undefined.* ___cxa_atexit\$" || true)
   [[ -z "${_cxa}" ]] || _tw_fail "libflang_rt.runtime.a still calls __cxa_atexit (zig's ___dso_handle breaks dlclose; -fno-c++-static-destructors missing?): ${_cxa}"
   echo "runtime tripwire OK: no __cxa_atexit in the runtime archive (macOS, docs/12 §8)"
+  # build 10 (docs/10 2027-01-01): the builtins carry no debug info and no
+  # path of the build machine's SDK.
+  for _a in "${PREFIX}/lib/darwin/libclang_rt.osx.a" "${PREFIX}"/lib/clang/*/lib/darwin/libclang_rt.osx.a; do
+    for _w in __debug_info .sdk /Applications/ /Library/Developer/; do
+      if LC_ALL=C grep -aqF -e "${_w}" "${_a}"; then _tw_fail "${_a} contains '${_w}': debug info or an SDK path of this machine (-g0 did not reach compiler-rt's builtins?)"; fi
+    done
+  done
+  echo "builtins tripwire OK: no debug info, no SDK path in libclang_rt.osx.a (macOS)"
 fi
 echo "runtime tripwire OK: static-only archive, ${_probe_sym} hidden (docs/16 §3d)"
 

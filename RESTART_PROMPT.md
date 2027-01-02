@@ -1,4 +1,4 @@
-# RESTART_PROMPT — state of flang-pixi as of 2027-01-01 (read first in a new session)
+# RESTART_PROMPT — state of flang-pixi as of 2027-01-02 (read first in a new session)
 
 Authoritative detail lives in `docs/10-status-log.md` ("Current state at a
 glance" and "Next actions" at the top, then entries newest first) and the
@@ -7,16 +7,18 @@ the 2026-12-04 version is in git history (9a70481).
 
 ## Where things stand
 
-- **Current release, 2026-12-30: lld-zig `_4` / flang-zig `_6` /
+- **Current release, 2027-01-02: flang-rt-zig `_10` / llvm-openmp `_10`**
+  (CI run 53205378621, commit 38acdc2, decision 6a) with lld-zig `_4` /
+  flang-zig `_6` / flang-zig-wasm32/64 `_1` unchanged. Fixes `_9`'s macOS
+  `libclang_rt.osx.a`, which recorded the build machine's SDK path in its
+  debug info. linux-64 equals omega, osx-64 iota, osx-arm64 omicron.
+  docs/10 2027-01-02.
+- **2026-12-30: lld-zig `_4` / flang-zig `_6` /
   flang-rt-zig `_9` / llvm-openmp `_9` on six subdirs, flang-zig-wasm32/64
   `_1` on linux-64** (CI run 52624041776, commit 950c8e4, decision 1a):
   one Zig shim from zig-toolchain-core on every platform (5a) and
   compiler-rt's builtins on macOS. linux-64 equals omega, linux-aarch64 the
   omicron VM. docs/10 2026-12-30.
-- **Next: flang-rt-zig `_10` / llvm-openmp `_10`** (branch
-  `chore/after-release-9`): `_9`'s macOS `libclang_rt.osx.a` records the
-  build machine's SDK path in its debug info, so those two packages
-  (osx-64, osx-arm64) depend on the build host. docs/10 2027-01-01.
 - **2026-12-21: flang-rt-zig `_8` / llvm-openmp `_8` published** on six
   subdirs (CI run 50710698161, commit 0b4b9c8, decision 3b): the macOS
   runtime is built with `-fno-c++-static-destructors`, because zig
@@ -65,9 +67,8 @@ the 2026-12-04 version is in git history (9a70481).
   from emscripten-forge. CI job `wasm` ("4 flang-zig-wasm (linux-64)")
   builds them after flang-rt.
 - **Retained** (`retain` in `scripts/build-alignment.json`, 23.1.5): lld-zig
-  3 / flang-zig 5 / flang-rt-zig and llvm-openmp 5, 7, 8. Everything older
-  is pruned (decisions 40a, 3a, and 5a of 2027-01-01). Add flang-rt-zig 9 /
-  llvm-openmp 9 when build 10 is published.
+  3 / flang-zig 5 / flang-rt-zig and llvm-openmp 5, 7, 8, 9. Everything
+  older is pruned (decisions 40a, 3a, and 5a of 2027-01-01).
 - **llvm-openmp** is the channel's own libomp (since 23.1.5), an output of
   the flang-rt-zig recipe under conda-forge's name with `zig_*` build
   strings (docs/18 §5.4; cause: conda-forge's win-arm64 libomp breaks
@@ -98,7 +99,7 @@ the 2026-12-04 version is in git history (9a70481).
   (decision 26). Tools: **pixi 0.87.0** (CI and `~/.pixi/bin/pixi`
   locally), **rattler-build 0.81.0** (pixi.lock), `prefix-dev/setup-pixi`
   **v0.11.3**. `.github/workflows/test.yml` validates what is on universe
-  on six runners (last green 2026-12-30, run 52747139684, the `_9` set).
+  on six runners (last green 2027-01-02, run 53249479384, the `_10` set).
 - **Fix core, not workarounds (decision 45a, 2026-12-19, all three
   repos):** a problem traced to zig-toolchain-core is fixed in core (PR,
   signed tag, re-vendor as a tree-hash-checked byte copy), never in our
@@ -312,8 +313,8 @@ The live list is docs/10 "Next actions"; in short:
    macOS compiler-rt builtins in flang-rt-zig 9)*
 6. *(done 2026-12-24: duplicate doc deleted, `stage-release.sh` hosts
    from `STAGE_OSX_SRC` / `STAGE_WIN_SRC`)*
-7. Publish flang-rt-zig 10 / llvm-openmp 10 (macOS SDK-path fix), gated on
-   linux-64 and on one macOS host.
+7. *(done 2027-01-02: flang-rt-zig 10 / llvm-openmp 10 published, decision
+   6a)* Merge PR 6.
 
 ## Hosts and credentials
 

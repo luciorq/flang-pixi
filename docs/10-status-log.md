@@ -12,7 +12,7 @@ successes here — a recorded failure stops the next session from repeating it.
 ## Current state at a glance
 
 *(rewritten 2026-11-12; dated lines added on top since, newest first, last
-2027-01-01. The table and the 2026-12-04 paragraph below are the
+2027-01-02. The table and the 2026-12-04 paragraph below are the
 conda-forge-zig generation's record; the 23.1.1 tables are in the entries
 2026-09-18 → 2026-10-11)*
 
@@ -21,10 +21,13 @@ Every subdir ships, linux-64 included: r-zig-pixi uses flang-zig on its
 five platforms (linux-64 since 2026-10-03) and adds win-arm64 in its
 release 11.
 
+**2027-01-02:** flang-rt-zig `_10` / llvm-openmp `_10` published on six
+subdirs (decision 6a, CI run 53205378621, commit 38acdc2); lld-zig `_4` /
+flang-zig `_6` / wasm `_1` unchanged.
+
 **2027-01-01:** flang-rt-zig 9 on osx-64 and osx-arm64 records the build
 machine's SDK path (debug info of `libclang_rt.osx.a`); code unaffected.
-Fixed in flang-rt-zig `_10`, branch `chore/after-release-9`, not
-published.
+Fixed in flang-rt-zig `_10`.
 
 **2026-12-30:** release 9 published (decision 1a, CI run 52624041776,
 commit 950c8e4): lld-zig `_4` / flang-zig `_6` / flang-rt-zig `_9` /
@@ -112,13 +115,12 @@ switches to this release.
 
 *(rewritten 2026-12-17, decision 39a; the restart map is `RESTART_PROMPT.md`)*
 
-0. **Publish flang-rt-zig 10 / llvm-openmp 10** (entry 2027-01-01, branch
-   `chore/after-release-9`): macOS `libclang_rt.osx.a` without debug info.
-   Needs one CI run, linux-64 equal to omega, and osx-64 equal to iota;
-   the user approved publishing once those pass (decision 6a, 2027-01-01).
+0. ~~Publish flang-rt-zig 10 / llvm-openmp 10~~ done 2027-01-02 (decision
+   6a, entry 2027-01-02). `test.yml` run
+   53249479384 green on six runners. Left: merge PR 6.
 1. ~~Retain clean-up~~ done 2027-01-01 (decision 5a): 54 files pruned,
-   entry 2027-01-01 (later). When build 10 is published, add flang-rt-zig 9
-   / llvm-openmp 9 to `retain` (r-zig-pixi's build 21 locks the release-9
+   entry 2027-01-01 (later). flang-rt-zig 9 / llvm-openmp 9 are in
+   `retain` since 2027-01-02 (r-zig-pixi's build 21 locks the release-9
    set).
 2. ~~Merged remote branches~~ done: origin has only `main` (checked
    2026-12-24).
@@ -158,6 +160,43 @@ switches to this release.
    or a later tag at the next full rebuild, not for build 10 (a new core
    rebuilds every package). Our shim takes only `query_words` from core, so
    check our own macOS C++ compiles before a runner moves to SDK 27.
+
+## 2027-01-02 — flang-rt-zig 10 / llvm-openmp 10 published (decision 6a)
+
+**CI:** run 53205378621 at 38acdc2, publish off, all jobs green (five
+native targets, cross win-arm64, smoke on six runners, wasm).
+
+**Byte gates, all identical to CI's files:** linux-64 = omega, osx-64 =
+iota, osx-arm64 = omicron (three host builds of the same tree, 2027-01-01
+21:48-22:01Z). First release with both macOS architectures gated. The
+run's other 20 packages (llvm-zig 4, lld-zig 4, flang-zig 6, wasm 1) equal
+main's run 53073460451, so release 9's published files.
+
+**Content against `_9`:** only the two copies of `libclang_rt.osx.a` on
+osx-64 and osx-arm64 differ; every other installed file on six subdirs is
+identical. No package has an SDK path or a runner's home path, and the
+macOS archives have no debug info.
+
+**Published:** 12 files uploaded from gamma (flang-rt-zig and llvm-openmp,
+six subdirs); each answers 303 and downloads back identical; llvm-zig is
+absent (404 on six). delta's local channel has the same 12.
+
+| subdir | flang-rt-zig 10 | llvm-openmp 10 |
+|---|---|---|
+| linux-64 | ccc80259040b7951 | 56afb0d9597d9313 |
+| linux-aarch64 | 2ba76a73a6bdcb5d | a5e7086535975975 |
+| osx-64 | 20fd71f382cbd0b3 | e2518a7094e86450 |
+| osx-arm64 | cd19369a1f525804 | 86e892b35e8fdf4a |
+| win-64 | cb3fff630167e4c4 | 514e3009fdbe22b0 |
+| win-arm64 | 25162e367bbb6a2b | 5ac17ade107b74f7 |
+
+`scripts/build-alignment.json`: release 10 / 10, `next_release` empty,
+flang-rt-zig 9 / llvm-openmp 9 join `retain` (r-zig build 21 pins them).
+
+**Tested from universe:** `test.yml` run 53249479384 (at 38acdc2), green on
+six runners; each installed the `_10` pair.
+
+**Next:** merge PR 6.
 
 ## 2027-01-01 (later) — 54 unpinned files pruned (decision 5a)
 

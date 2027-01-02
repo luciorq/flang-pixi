@@ -17,26 +17,26 @@ miscompile that returns silently wrong LAPACK results. Since 2026-10-03 it
 uses this project's flang on every platform it builds — see
 [`docs/11-r-zig-integration.md`](docs/11-r-zig-integration.md).
 
-> **Status (2026-12-30): LLVM 23.1.5 on all six subdirs** (linux-64,
+> **Status (2027-01-02): LLVM 23.1.5 on all six subdirs** (linux-64,
 > linux-aarch64, osx-64, osx-arm64, win-64, win-arm64). On prefix.dev
 > [`universe`](https://prefix.dev/channels/universe): `lld-zig` build 4,
-> `flang-zig` build 6, `flang-rt-zig` build 9 and `llvm-openmp` build 9
+> `flang-zig` build 6, `flang-rt-zig` build 10 and `llvm-openmp` build 10
 > (`zig_*` build strings), plus the WebAssembly compilers
-> `flang-zig-wasm32` / `flang-zig-wasm64` build 1 on linux-64 (all
-> published 2026-12-30). Older builds that published consumers pin stay on the
+> `flang-zig-wasm32` / `flang-zig-wasm64` build 1 on linux-64.
+> Older builds that published consumers pin stay on the
 > channel (`retain` in `scripts/build-alignment.json`).
 >
 > - **Reproducible:** every release since 2026-12-13 is byte-gated. CI's
 >   linux-64 build and an independent host build of the same commit must
->   produce identical `.conda` files before anything is uploaded. Known
->   exception: the macOS `flang-rt-zig` build 9 records the build
->   machine's SDK path in `libclang_rt.osx.a`'s debug info (code
->   identical; fixed in build 10, not published yet).
+>   produce identical `.conda` files before anything is uploaded.
+>   Since `flang-rt-zig` build 10 both macOS architectures are compared
+>   too; build 9's macOS packages recorded the build machine's SDK path
+>   in debug info (code identical).
 > - **libc-only at load time:** every binary links zig's **static**
 >   libc++. Build-time tripwires reject shared C++ runtimes, glibc above
 >   2.17, and macOS floors above 11.0.
 > - **Tested:** `test.yml` checks what is on universe on six native GitHub
->   runners (last green 2026-12-30 on the build-9 set, run 52747139684).
+>   runners (last green 2027-01-02 on the build-10 set, run 53249479384).
 >
 > **libomp coexists:** since build 6 the channel's libomp shares a
 > process with another OpenMP runtime (MKL's, conda-forge's) instead of
